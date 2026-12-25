@@ -1,0 +1,496 @@
+Before is c3fd300, after is 2aa4236; FreeSwitch 1.11.5, Node.js v22.24.0.
+
+## Outages of a real FreeSwitch
+
+One run (restart quiet after) failed in the observer, and does not count.
+    at JSON.parse (<anonymous>)
+    at Socket.<anonymous> (file:///home/user/esl-lite/check/fs.mjs:68:70)
+    at Socket.emit (node:events:519:28)
+    at addChunk (node:internal/streams/readable:561:12)
+    at readableAddChunkPushByteMo
+cut15 busy before: 5 runs; events sent 1742; lost 0 0 0 0 0; twice 0; flow after ms 11392 11414 11440 11530 11636; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 70; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 1: 55; bgapi/5s ok run 1: 19; hangup/2s Timeout run 1: 25
+cut15 busy after: 5 runs; events sent 1714; lost 0 0 0 0 0; twice 0; flow after ms 11215 11400 11511 11591 11705; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 70; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 0: 50; bgapi/5s Timeout run 1: 5; bgapi/5s ok run 1: 19; hangup/2s Timeout run 0: 25
+cut15 quiet before: 5 runs; events sent 1697; lost 0 0 0 0 0; twice 0; flow after ms 11516 11527 11563 11700 11747; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+cut15 quiet after: 5 runs; events sent 1689; lost 0 0 0 0 0; twice 0; flow after ms 11428 11447 11464 11483 11512; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+cut330 quiet before: 5 runs; events sent 10906; lost 0 0 0 0 0; twice 0; flow after ms 4333 4409 4722 4826 10399; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+cut330 quiet after: 5 runs; events sent 10761; lost 9876 9877 9877 9888 9905; twice 0; flow after ms 833 861 865 1163 1189; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+cut40 busy before: 5 runs; events sent 2590; lost 0 0 0 0 0; twice 0; flow after ms 13529 13599 13673 14065 14563; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 139; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 1: 127; bgapi/5s ok run 1: 14; hangup/2s Timeout run 1: 52; hangup/2s ok run 1: 3
+cut40 busy after: 5 runs; events sent 2132; lost 1219 1223 1234 1234 1235; twice 0; flow after ms 376 695 705 725 747; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 105; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 0: 89; bgapi/5s Timeout run 1: 1; bgapi/5s ok run 1: 20; hangup/2s Timeout run 0: 40
+cut40 quiet before: 5 runs; events sent 2521; lost 0 0 0 0 0; twice 0; flow after ms 12527 13551 14097 14151 14256; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+cut40 quiet after: 5 runs; events sent 2518; lost 0 0 0 0 0; twice 0; flow after ms 12821 13499 13568 14022 14464; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+cut90 busy before: 5 runs; events sent 4238; lost 0 0 0 0 0; twice 0; flow after ms 14142 16460 16632 16984 17763; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 267; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 1: 258; bgapi/5s ok run 1: 13; hangup/2s Timeout run 1: 104; hangup/2s ok run 1: 1
+cut90 busy after: 5 runs; events sent 3692; lost 2532 2794 2803 2805 2813; twice 0; flow after ms 2120 2833 2856 2861 2922; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 232; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 0: 219; bgapi/5s ok run 1: 18; hangup/2s Timeout run 0: 89; hangup/2s ok run 1: 4
+cut90 quiet before: 5 runs; events sent 4052; lost 0 0 0 0 0; twice 0; flow after ms 15753 16414 16588 16873 17676; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+cut90 quiet after: 5 runs; events sent 4080; lost 0 0 0 0 0; twice 0; flow after ms 16138 16496 16591 16942 19887; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+dark40 busy before: 5 runs; events sent 2758; lost 1721 1724 1725 2022 2071; twice 0; flow after ms 28168 28191 28349 28476 29211; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 0: 1; bgapi/200s ok run 1: 165; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 1: 158; bgapi/5s ok run 0: 1; bgapi/5s ok run 1: 9; hangup/2s FailedCommand run 0: 2; hangup/2s Timeout run 0: 63
+dark40 busy after: 5 runs; events sent 1869; lost 1181 1196 1204 1222 1245; twice 0; flow after ms 590 699 1590 1645 2240; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 107; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 0: 97; bgapi/5s ok run 1: 12; hangup/2s Timeout run 0: 40
+dark40 quiet before: 5 runs; events sent 2699; lost 1721 1776 1779 2078 2082; twice 0; flow after ms 26858 28447 28699 29635 29726; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+dark40 quiet after: 5 runs; events sent 1855; lost 1166 1177 1233 1241 1247; twice 0; flow after ms 872 1346 1775 1907 2868; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+dark90 busy before: 5 runs; events sent 4880; lost 3625 3654 4000 4041 4061; twice 0; flow after ms 43838 44396 44657 45090 45421; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 333; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 1: 318; bgapi/5s ok run 0: 1; bgapi/5s ok run 1: 17; hangup/2s FailedCommand run 0: 2; hangup/2s Timeout run 0: 130
+dark90 busy after: 5 runs; events sent 3529; lost 2346 2376 2743 2747 2762; twice 0; flow after ms 150 869 1916 1926 1946; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 226; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 0: 211; bgapi/5s ok run 1: 16; hangup/2s FailedCommand run 0: 2; hangup/2s Timeout run 0: 86
+dark90 quiet before: 5 runs; events sent 4794; lost 3685 3737 4000 4034 4061; twice 0; flow after ms 44005 44376 44687 45021 45164; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+dark90 quiet after: 5 runs; events sent 3475; lost 2352 2559 2732 2747 2762; twice 0; flow after ms 475 825 1209 2044 2211; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+kill busy before: 5 runs; events sent 883; lost 0 0 0 0 0; twice 0; flow after ms 401 403 411 493 495; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 5; bgapi/20s ok run 1: 5; bgapi/5s ok run 1: 10
+kill busy after: 5 runs; events sent 886; lost 0 0 0 0 10; twice 0; flow after ms 411 422 491 491 491; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 5; bgapi/20s ok run 1: 5; bgapi/5s ok run 1: 10
+kill quiet before: 5 runs; events sent 865; lost 0 0 0 0 10; twice 0; flow after ms 340 429 441 502 508; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+kill quiet after: 5 runs; events sent 856; lost 0 0 0 0 0; twice 0; flow after ms 219 430 441 442 510; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+restart busy before: 5 runs; events sent 1072; lost 7 11 11 14 15; twice 0; flow after ms 470 476 483 485 516; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 15; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 0: 3; bgapi/5s Timeout run 1: 1; bgapi/5s ok run 1: 11; hangup/2s FailedCommand run 1: 5
+restart busy after: 5 runs; events sent 1070; lost 0 2 7 12 17; twice 0; flow after ms 449 461 474 488 571; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 15; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 0: 3; bgapi/5s Timeout run 1: 2; bgapi/5s ok run 1: 12; hangup/2s FailedCommand run 1: 4; hangup/2s Timeout run 1: 1
+restart quiet before: 7 runs; events sent 1077; lost 11 13 13 13 14 15 18; twice 0; flow after ms 498 519 524 544 597 635 826; logins 2 2 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 7
+restart quiet after: 6 runs; events sent 1082; lost 11 11 11 11 13 18; twice 0; flow after ms 530 538 546 557 565 858; logins 2 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 6
+stop15 busy before: 5 runs; events sent 1370; lost 0 0 0 0 0; twice 0; flow after ms 6 6 7 7 20; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 40; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 1: 25; bgapi/5s ok run 1: 20; hangup/2s Timeout run 1: 15
+stop15 busy after: 5 runs; events sent 1358; lost 0 0 0 0 0; twice 0; flow after ms 6 6 6 14 31; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 40; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 0: 20; bgapi/5s Timeout run 1: 5; bgapi/5s ok run 1: 20; hangup/2s Timeout run 0: 15
+stop15 quiet before: 5 runs; events sent 1348; lost 0 0 0 0 0; twice 0; flow after ms 13 18 19 19 24; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+stop15 quiet after: 5 runs; events sent 1340; lost 0 0 0 0 0; twice 0; flow after ms 18 21 22 23 24; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+stop40 busy before: 10 runs; events sent 2168; lost 0 0 0 0 0 0 0 0 0 0; twice 0; flow after ms 6 6 6 7 71 74 123 369 407 1358; logins 1 1 1 1 1 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 210; bgapi/20s ok run 1: 10; bgapi/5s Timeout run 1: 186; bgapi/5s ok run 1: 27; hangup/2s Timeout run 1: 80
+stop40 busy after: 10 runs; events sent 2111; lost 18 27 41 48 72 75 910 917 978 1078; twice 0; flow after ms 6 7 8 9 16 146 1161 1256 1400 1429; logins 2 2 2 2 2 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 211; bgapi/20s ok run 1: 10; bgapi/5s Timeout run 0: 175; bgapi/5s Timeout run 1: 10; bgapi/5s ok run 1: 30; hangup/2s Timeout run 0: 80
+stop40 quiet before: 5 runs; events sent 2059; lost 0 0 0 0 0; twice 0; flow after ms 22 25 26 186 202; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+stop40 quiet after: 5 runs; events sent 2068; lost 0 0 0 0 0; twice 0; flow after ms 19 21 24 25 870; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+stop90 busy before: 10 runs; events sent 3718; lost 0 0 0 0 0 0 0 0 0 0; twice 0; flow after ms 6 6 6 6 6 9 9 144 920 1303; logins 1 1 1 1 1 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 459; bgapi/20s ok run 1: 10; bgapi/5s Timeout run 1: 435; bgapi/5s ok run 1: 26; hangup/2s Timeout run 1: 180
+stop90 busy after: 10 runs; events sent 3604; lost 35 46 74 94 200 490 591 1837 2007 2365; twice 0; flow after ms 6 10 12 17 17 22 96 558 1111 1621; logins 2 2 2 2 2 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 1: 460; bgapi/20s ok run 1: 10; bgapi/5s Timeout run 0: 425; bgapi/5s Timeout run 1: 10; bgapi/5s ok run 1: 26; hangup/2s Timeout run 0: 180
+stop90 quiet before: 5 runs; events sent 3526; lost 0 0 0 0 0; twice 0; flow after ms 13 18 21 35 98; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+stop90 quiet after: 5 runs; events sent 3512; lost 0 0 0 0 0; twice 0; flow after ms 10 12 22 29 232; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+vanish40 busy before: 5 runs; events sent 2057; lost 1337 1460 1475 1488 1516; twice 0; flow after ms 10374 14884 15629 16070 17025; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s ok run 0: 1; bgapi/200s ok run 1: 132; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 1: 132; bgapi/5s ok run 0: 2; bgapi/5s ok run 1: 3; hangup/2s Timeout run 0: 53
+vanish40 busy after: 5 runs; events sent 1644; lost 1136 1151 1154 1155 1166; twice 0; flow after ms 56 431 470 851 2522; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/200s Timeout run 0: 2; bgapi/200s ok run 1: 103; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 0: 94; bgapi/5s ok run 0: 1; bgapi/5s ok run 1: 12; hangup/2s Timeout run 0: 40
+vanish40 quiet before: 5 runs; events sent 2078; lost 1248 1482 1501 1513 1628; twice 0; flow after ms 6083 13993 16079 17274 18733; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+vanish40 quiet after: 5 runs; events sent 2007; lost 1343 1408 1499 1505 1588; twice 0; flow after ms 9751 10710 14892 15718 21333; logins 2 2 2 2 2; types not again 0, not seen 0, lost once steady 0
+    bgapi/20s ok run 1: 5
+
+## Commands, against a scripted server
+
+60 after: ApplicationEnded, carried out 0
+24 after: ApplicationEnded, carried out 1
+244 after: Timeout, carried out 0
+150 after: Timeout, carried out 1
+556 after: ok, carried out 1
+54 after: ok, carried out 2
+60 before: ApplicationEnded, carried out 0
+24 before: ApplicationEnded, carried out 1
+334 before: Timeout, carried out 1
+42 before: Timeout, carried out 2
+574 before: ok, carried out 1
+54 before: ok, carried out 2
+544 commands; not the same in each run: 0
+carried out twice now but not before: none
+once and "ok" before, otherwise now:
+  sent stall31 hangup 100s A -> 1 Timeout
+  sent stall31 bgapi 100s A -> 1 Timeout
+  sent stall60 hangup 100s A -> 1 Timeout
+  sent stall60 bgapi 100s A -> 1 Timeout
+  sent stall31 command 100s A -> 1 Timeout
+  unflushed stall31 bgapi 100s A -> 0 Timeout
+  sent stall60 command 100s A -> 1 Timeout
+  unflushed limit bgapi 100s A -> 0 Timeout
+  disconnected refused0 bgapi 2s A -> 1 Timeout
+  disconnected refused0 bgapi 2s B -> 1 Timeout
+  disconnected refused0 bgapi 2s C -> 1 Timeout
+  unflushed stall60 bgapi 100s A -> 0 Timeout
+  disconnected refused0 command 2s A -> 1 Timeout
+  disconnected refused0 command 2s B -> 1 Timeout
+  disconnected refused0 command 2s C -> 1 Timeout
+
+disconnected cut3 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected cut3 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected cut3 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected limit bgapi 100s
+    before: A:2x(1 late, 1 only at next cut) Timeout@100  B:1x(1 late, 1 only at next cut) Timeout@100  C:1x(1 late, 1 only at next cut) Timeout@100  [AABC]
+    after:  A:1x Timeout@31  B:1x Timeout@61  C:1x ok@61  [ABC]
+disconnected limit bgapi 2s
+    before: A:2x(1 late, 1 only at next cut) Timeout@2  B:1x(1 late, 1 only at next cut) Timeout@2  C:1x(1 late, 1 only at next cut) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+disconnected limit command 100s
+    before: A:2x(1 late, 1 only at next cut) Timeout@100  B:1x(1 late, 1 only at next cut) Timeout@100  C:1x(1 late, 1 only at next cut) Timeout@100  [AABC]
+    after:  A:1x Timeout@31  B:1x Timeout@61  C:1x ok@61  [ABC]
+disconnected limit command 2s
+    before: A:2x(1 late, 1 only at next cut) Timeout@2  B:1x(1 late, 1 only at next cut) Timeout@2  C:1x(1 late, 1 only at next cut) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+disconnected limit hangup 100s
+    before: A:2x(1 late, 1 only at next cut) Timeout@100  B:1x(1 late, 1 only at next cut) Timeout@100  C:1x(1 late, 1 only at next cut) Timeout@100  [AABC]
+    after:  A:1x Timeout@31  B:1x Timeout@61  C:1x ok@61  [ABC]
+disconnected limit hangup 2s
+    before: A:2x(1 late, 1 only at next cut) Timeout@2  B:1x(1 late, 1 only at next cut) Timeout@2  C:1x(1 late, 1 only at next cut) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+disconnected notice0 bgapi 100s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected notice0 bgapi 2s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected notice0 command 100s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected notice0 command 2s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected notice0 hangup 100s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+disconnected notice0 hangup 2s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+disconnected notice3 bgapi 100s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected notice3 bgapi 2s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected notice3 command 100s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected notice3 command 2s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected notice3 hangup 100s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+disconnected notice3 hangup 2s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [CABC]
+    after:  A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+disconnected refused0 bgapi 100s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected refused0 bgapi 2s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+    after:  A:1x Timeout@2  B:1x Timeout@2  C:1x Timeout@2  [ABC]
+disconnected refused0 command 100s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected refused0 command 2s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+    after:  A:1x Timeout@2  B:1x Timeout@2  C:1x Timeout@2  [ABC]
+disconnected refused0 hangup 100s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected refused0 hangup 2s
+    before: A:1x ok@1  B:1x ok@1  C:1x ok@1  [ABC]
+    after:  A:1x ok@2  B:1x ok@2  C:1x ok@2  [ABC]
+disconnected stall10 bgapi 100s
+    before: A:1x ok@10  B:1x ok@10  C:1x ok@10  [ABC]
+    after:  A:1x ok@10  B:1x ok@10  C:1x ok@10  [ABC]
+            A:1x ok@11  B:1x ok@11  C:1x ok@11  [ABC]
+disconnected stall10 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall10 command 100s
+    before: A:1x ok@10  B:1x ok@10  C:1x ok@10  [ABC]
+            A:1x ok@11  B:1x ok@11  C:1x ok@11  [ABC]
+    after:  A:1x ok@10  B:1x ok@10  C:1x ok@10  [ABC]
+disconnected stall10 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall10 hangup 100s
+    before: A:1x ok@10  B:1x ok@10  C:1x ok@10  [ABC]
+    after:  A:1x ok@10  B:1x ok@10  C:1x ok@10  [ABC]
+            A:1x ok@11  B:1x ok@11  C:1x ok@11  [ABC]
+disconnected stall10 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall20 bgapi 100s
+    before: A:1x ok@20  B:1x ok@20  C:1x ok@20  [ABC]
+    after:  A:1x ok@20  B:1x ok@20  C:1x ok@20  [ABC]
+            A:1x ok@21  B:1x ok@21  C:1x ok@21  [ABC]
+disconnected stall20 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall20 command 100s
+    before: A:1x ok@20  B:1x ok@20  C:1x ok@20  [ABC]
+            A:1x ok@21  B:1x ok@21  C:1x ok@21  [ABC]
+    after:  A:1x ok@20  B:1x ok@20  C:1x ok@20  [ABC]
+disconnected stall20 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall20 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall29 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall29 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall29 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall31 bgapi 100s
+    before: A:1x ok@31  B:1x ok@31  C:1x ok@31  [ABC]
+            A:1x ok@32  B:1x ok@32  C:1x ok@32  [ABC]
+    after:  A:1x ok@31  B:1x ok@31  C:1x ok@31  [ABC]
+disconnected stall31 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall31 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall31 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall60 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall60 command 100s
+    before: A:1x ok@60  B:1x ok@60  C:1x ok@60  [ABC]
+    after:  A:1x ok@60  B:1x ok@60  C:1x ok@60  [ABC]
+            A:1x ok@61  B:1x ok@61  C:1x ok@61  [ABC]
+disconnected stall60 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+disconnected stall60 hangup 100s
+    before: A:1x ok@60  B:1x ok@60  C:1x ok@60  [ABC]
+    after:  A:1x ok@61  B:1x ok@61  C:1x ok@61  [ABC]
+            A:1x ok@60  B:1x ok@60  C:1x ok@60  [ABC]
+disconnected stall60 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:0x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  []
+sent cut0 command 2s
+    before: A:2x ok@1  B:1x ok@1  C:1x ok@1  [AABC]
+            A:2x ok@0  B:1x ok@1  C:1x ok@1  [AABC]
+    after:  A:2x ok@0  B:1x ok@1  C:1x ok@1  [AABC]
+sent cut3 bgapi 2s
+    before: A:2x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent cut3 command 2s
+    before: A:2x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent cut3 hangup 2s
+    before: A:2x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent cut8 bgapi 2s
+    before: A:2x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent cut8 command 2s
+    before: A:2x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent cut8 hangup 2s
+    before: A:2x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent limit bgapi 100s
+    before: A:2x(1 late, 1 only at next cut) Timeout@100  B:1x(1 late, 1 only at next cut) Timeout@100  C:1x(1 late, 1 only at next cut) Timeout@100  [AABC]
+    after:  A:1x Timeout@30  B:1x Timeout@60  C:1x ok@60  [ABC]
+sent limit bgapi 2s
+    before: A:2x(1 late, 1 only at next cut) Timeout@2  B:1x(1 late, 1 only at next cut) Timeout@2  C:1x(1 late, 1 only at next cut) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent limit command 100s
+    before: A:2x(1 late, 1 only at next cut) Timeout@100  B:1x(1 late, 1 only at next cut) Timeout@100  C:1x(1 late, 1 only at next cut) Timeout@100  [AABC]
+    after:  A:1x Timeout@30  B:1x Timeout@60  C:1x ok@60  [ABC]
+sent limit command 2s
+    before: A:2x(1 late, 1 only at next cut) Timeout@2  B:1x(1 late, 1 only at next cut) Timeout@2  C:1x(1 late, 1 only at next cut) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent limit hangup 100s
+    before: A:2x(1 late, 1 only at next cut) Timeout@100  B:1x(1 late, 1 only at next cut) Timeout@100  C:1x(1 late, 1 only at next cut) Timeout@100  [AABC]
+    after:  A:1x Timeout@30  B:1x Timeout@60  C:1x ok@60  [ABC]
+sent limit hangup 2s
+    before: A:2x(1 late, 1 only at next cut) Timeout@2  B:1x(1 late, 1 only at next cut) Timeout@2  C:1x(1 late, 1 only at next cut) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent notice3 bgapi 2s
+    before: A:2x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent notice3 command 2s
+    before: A:2x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent notice3 hangup 2s
+    before: A:2x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [AABC]
+    after:  A:1x Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent refused0 bgapi 100s
+    before: A:2x ok@0  B:1x ok@1  C:1x ok@1  [AABC]
+    after:  A:2x ok@1  B:1x ok@1  C:1x ok@1  [AABC]
+sent refused0 bgapi 2s
+    before: A:2x ok@0  B:1x ok@1  C:1x ok@1  [AABC]
+    after:  A:2x ok@1  B:1x ok@1  C:1x ok@1  [AABC]
+sent refused0 command 100s
+    before: A:2x ok@0  B:1x ok@1  C:1x ok@1  [AABC]
+    after:  A:2x ok@1  B:1x ok@1  C:1x ok@1  [AABC]
+sent refused0 command 2s
+    before: A:2x ok@0  B:1x ok@1  C:1x ok@1  [AABC]
+    after:  A:2x ok@1  B:1x ok@1  C:1x ok@1  [AABC]
+sent refused0 hangup 100s
+    before: A:2x ok@0  B:1x ok@0  C:1x ok@0  [AABC]
+    after:  A:2x ok@1  B:1x ok@1  C:1x ok@1  [AABC]
+sent refused0 hangup 2s
+    before: A:2x ok@0  B:1x ok@0  C:1x ok@0  [AABC]
+    after:  A:2x ok@1  B:1x ok@1  C:1x ok@1  [AABC]
+sent stall10 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall10 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall10 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall20 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall20 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall20 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall29 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall29 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall29 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall31 bgapi 100s
+    before: A:1x ok@31  B:1x ok@31  C:1x ok@31  [ABC]
+    after:  A:1x(1 late) Timeout@30  B:1x ok@31  C:1x ok@31  [ABC]
+sent stall31 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall31 command 100s
+    before: A:1x ok@31  B:1x ok@31  C:1x ok@31  [ABC]
+    after:  A:1x(1 late) Timeout@30  B:1x ok@31  C:1x ok@31  [ABC]
+sent stall31 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall31 hangup 100s
+    before: A:1x ok@31  B:1x ok@31  C:1x ok@31  [ABC]
+    after:  A:1x(1 late) Timeout@30  B:1x ok@31  C:1x ok@31  [ABC]
+sent stall31 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall60 bgapi 100s
+    before: A:1x ok@60  B:1x ok@60  C:1x ok@60  [ABC]
+    after:  A:1x(1 late) Timeout@30  B:1x ok@60  C:1x ok@60  [ABC]
+sent stall60 bgapi 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall60 command 100s
+    before: A:1x ok@60  B:1x ok@60  C:1x ok@60  [ABC]
+    after:  A:1x(1 late) Timeout@30  B:1x ok@60  C:1x ok@60  [ABC]
+sent stall60 command 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+sent stall60 hangup 100s
+    before: A:1x ok@60  B:1x ok@60  C:1x ok@60  [ABC]
+    after:  A:1x(1 late) Timeout@30  B:1x ok@60  C:1x ok@60  [ABC]
+sent stall60 hangup 2s
+    before: A:1x(1 late) Timeout@2  B:1x(1 late) Timeout@2  C:1x(1 late) Timeout@2  [ABC]
+    after:  A:1x(1 late) Timeout@2  B:0x Timeout@2  C:0x Timeout@2  [A]
+unflushed cut3 bgapi 2s
+    before: A:1x(1 late) Timeout@2  [A]
+    after:  A:0x Timeout@2  []
+unflushed limit bgapi 100s
+    before: A:1x ok@46  [A]
+    after:  A:0x Timeout@30  []
+unflushed limit bgapi 2s
+    before: A:1x(1 late) Timeout@2  [A]
+    after:  A:0x Timeout@2  []
+unflushed notice3 bgapi 2s
+    before: A:1x(1 late) Timeout@2  [A]
+    after:  A:0x Timeout@2  []
+unflushed stall31 bgapi 100s
+    before: A:1x ok@31  [A]
+    after:  A:0x Timeout@30  []
+unflushed stall31 bgapi 2s
+    before: A:1x(1 late) Timeout@2  [A]
+    after:  A:0x Timeout@2  []
+unflushed stall60 bgapi 100s
+    before: A:1x ok@60  [A]
+    after:  A:0x Timeout@30  []
+unflushed stall60 bgapi 2s
+    before: A:1x(1 late) Timeout@2  [A]
+    after:  A:0x Timeout@2  []
+232 cells, 131 the same
+
+## A, B, C sent, and jobs running, during an outage of 35 s
+
+after {"case":"cut35","order":"BC","at":"0.6,0.6","told":{"A":"Timeout@31","B":"ok@36","C":"ok@36","jobAfter":"ok@60","jobDuring":"Timeout@150"}}
+after {"case":"cut35","order":"BC","at":"0.7,0.7","told":{"A":"Timeout@31","B":"ok@36","C":"ok@36","jobAfter":"ok@60","jobDuring":"Timeout@150"}}
+after {"case":"cut35","order":"BC","at":"0.7,0.7","told":{"A":"Timeout@31","B":"ok@37","C":"ok@37","jobAfter":"ok@60","jobDuring":"Timeout@150"}}
+after {"case":"cut35","order":"BC","at":"0.8,0.8","told":{"A":"Timeout@31","B":"ok@36","C":"ok@36","jobAfter":"ok@60","jobDuring":"Timeout@150"}}
+after {"case":"cut35","order":"BC","at":"0.9,0.9","told":{"A":"Timeout@31","B":"ok@36","C":"ok@36","jobAfter":"ok@60","jobDuring":"Timeout@150"}}
+after {"case":"cut35","order":"BCA","at":"0.8,0.8,19.0","told":{"A":"Timeout@31","B":"ok@36","C":"ok@36","jobAfter":"ok@60","jobDuring":"Timeout@150"}}
+after {"case":"stop35","order":"ABC","at":"0.0,0.0,0.0","told":{"A":"Timeout@31","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@95"}}
+after {"case":"stop35","order":"ABC","at":"0.0,0.1,0.1","told":{"A":"Timeout@31","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@97"}}
+after {"case":"stop35","order":"ABC","at":"0.1,0.1,0.1","told":{"A":"Timeout@32","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@95"}}
+after {"case":"stop35","order":"ABC","at":"0.1,0.3,0.3","told":{"A":"Timeout@31","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@96"}}
+after {"case":"stop35","order":"ABC","at":"0.2,0.4,0.4","told":{"A":"Timeout@31","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@96"}}
+after {"case":"stop35","order":"ABC","at":"0.3,0.4,0.4","told":{"A":"Timeout@32","B":"ok@35","C":"ok@36","jobDuring":"ok@45","jobAfter":"ok@96"}}
+before {"case":"cut35","order":"ABC","at":"17.5,17.5,17.5","told":{"jobDuring":"ok@37","A":"ok@53","B":"ok@53","C":"ok@53","jobAfter":"ok@60"}}
+before {"case":"cut35","order":"ABC","at":"17.6,27.9,27.9","told":{"jobDuring":"ok@65","A":"ok@63","jobAfter":"ok@65","B":"ok@63","C":"ok@63"}}
+before {"case":"cut35","order":"ABC","at":"17.7,27.9,27.9","told":{"jobDuring":"ok@65","A":"ok@64","jobAfter":"ok@65","B":"ok@64","C":"ok@64"}}
+before {"case":"cut35","order":"ABC","at":"17.8,17.8,17.8","told":{"jobDuring":"ok@38","A":"ok@53","B":"ok@53","C":"ok@53","jobAfter":"ok@60"}}
+before {"case":"cut35","order":"ABC","at":"18.1,18.1,18.1","told":{"jobDuring":"ok@38","A":"ok@54","B":"ok@53","C":"ok@53","jobAfter":"ok@60"}}
+before {"case":"cut35","order":"ABC","at":"19.4,19.4,19.4","told":{"jobDuring":"ok@37","A":"ok@55","B":"ok@55","C":"ok@55","jobAfter":"ok@60"}}
+before {"case":"stop35","order":"ABC","at":"0.0,0.1,0.1","told":{"A":"ok@35","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@96"}}
+before {"case":"stop35","order":"ABC","at":"0.1,0.1,0.1","told":{"A":"ok@35","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@98"}}
+before {"case":"stop35","order":"ABC","at":"0.1,0.1,0.3","told":{"A":"ok@35","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@96"}}
+before {"case":"stop35","order":"ABC","at":"0.1,0.2,0.4","told":{"A":"ok@35","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@95"}}
+before {"case":"stop35","order":"ABC","at":"0.2,0.2,0.2","told":{"A":"ok@35","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@96"}}
+before {"case":"stop35","order":"ABC","at":"0.3,0.3,0.3","told":{"A":"ok@35","B":"ok@35","C":"ok@35","jobDuring":"ok@45","jobAfter":"ok@95"}}
+
+## Number of connections over a stall
+
+     39 {"stall":60000,"margin":0,"accepted":2,"logins":2,"asked":2,"runs":"ABC","told":"Timeout,ok,ok","last":"ok"}
+     11 {"stall":60000,"margin":0,"accepted":3,"logins":2,"asked":2,"runs":"ABC","told":"Timeout,ok,ok","last":"ok"}
+     50 {"stall":60000,"margin":100,"accepted":2,"logins":2,"asked":2,"runs":"ABC","told":"Timeout,ok,ok","last":"ok"}
+     50 {"stall":60000,"margin":20,"accepted":2,"logins":2,"asked":2,"runs":"ABC","told":"Timeout,ok,ok","last":"ok"}
+     50 {"stall":60000,"margin":500,"accepted":2,"logins":2,"asked":2,"runs":"ABC","told":"Timeout,ok,ok","last":"ok"}
+     20 {"stall":45000,"margin":100,"accepted":2,"logins":2,"asked":2,"runs":"ABC","told":"Timeout,ok,ok","last":"ok"}
+     35 {"stall":60000,"margin":0,"accepted":2,"logins":2,"asked":2,"runs":"ABC","told":"Timeout,ok,ok","last":"ok"}
+     15 {"stall":60000,"margin":0,"accepted":3,"logins":2,"asked":2,"runs":"ABC","told":"Timeout,ok,ok","last":"ok"}
+     50 {"stall":60000,"margin":100,"accepted":2,"logins":2,"asked":2,"runs":"ABC","told":"Timeout,ok,ok","last":"ok"}
+     92 {"accepted":2,"logins":2,"asked":2,"last":"ok"}
+    148 {"accepted":3,"logins":2,"asked":2,"last":"ok"}
+     25 {"stall":35000,"margin":100,"connected":2,"asked":2,"runs":3,"told":"Timeout,ok,ok","last":"ok"}
+     25 {"stall":45000,"margin":100,"connected":2,"asked":2,"runs":3,"told":"Timeout,ok,ok","last":"ok"}
+     25 {"stall":60000,"margin":0,"connected":2,"asked":2,"runs":3,"told":"Timeout,ok,ok","last":"ok"}
+     25 {"stall":60000,"margin":100,"connected":2,"asked":2,"runs":3,"told":"Timeout,ok,ok","last":"ok"}
+     25 {"stall":60300,"margin":0,"connected":3,"asked":2,"runs":3,"told":"Timeout,ok,ok","last":"ok"}
+     25 {"stall":61000,"margin":100,"connected":3,"asked":2,"runs":3,"told":"Timeout,ok,ok","last":"ok"}
