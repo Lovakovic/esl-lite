@@ -518,6 +518,10 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
           }
           if (ev instanceof FreeSwitchUnexpectedRudeRejection) {
             this.stats.rudeRejections++
+            this.logger.error(
+              {},
+              'FreeSwitch refused our connection, check its access-list (ACL)'
+            )
             continue
           }
           if (ev instanceof FreeSwitchUnhandledContentTypeError) {
@@ -564,6 +568,18 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
               queued: performance.now(),
               buf: Buffer.from(`auth ${this.password}\n\n`),
               resolve: (res) => {
+                if (res instanceof Error) {
+                  this.logger.debug({ res }, 'Not authenticated')
+                  return
+                }
+                const reply = res.headers.replyText
+                if (reply?.startsWith('-') === true) {
+                  this.logger.error(
+                    { reply },
+                    'FreeSwitch refused our password'
+                  )
+                  return
+                }
                 this.logger.debug({ res }, 'Authenticated')
               },
             })
