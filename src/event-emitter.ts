@@ -26,18 +26,31 @@ export class FreeSwitchEventEmitter<
 
   /**
    * Send out an event: all registered callbacks are notified.
+   *
+   * If a callback throws the others are still notified, then `emit` throws the
+   * error (or an `AggregateError` if there are several).
    */
   emit<K extends keyof T>(event: K, arg: Parameters<T[K]>[0]): boolean {
     const _on = this.__on[event]
     const _once = this.__once[event]
     this.__once[event] = undefined
     const count: number = (_on?.size ?? 0) + (_once?.size ?? 0)
-    _on?.forEach((h) => {
-      h(arg)
-    })
-    _once?.forEach((h) => {
-      h(arg)
-    })
+    const errors: unknown[] = []
+    const notify = (h: T[K]) => {
+      try {
+        h(arg)
+      } catch (err) {
+        errors.push(err)
+      }
+    }
+    _on?.forEach(notify)
+    _once?.forEach(notify)
+    if (errors.length > 1) {
+      throw new AggregateError(errors, 'Several listeners failed')
+    }
+    if (errors.length > 0) {
+      throw errors[0]
+    }
     return count > 0
   }
 

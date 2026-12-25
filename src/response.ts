@@ -497,6 +497,20 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       sendNextCommand()
     }
 
+    /* A listener which throws must not keep the event from the others. */
+    const notify = (emit: () => void): void => {
+      try {
+        emit()
+      } catch (err: unknown) {
+        this.logger.error({ err }, 'event processing failed')
+      }
+    }
+
+    const publish = (ev: FreeSwitchEventData & { event: EventName }): void => {
+      notify(() => this.emit(ev.event, ev))
+      notify(() => this.emit('ALL', ev))
+    }
+
     for await (const ev of this.lite.connect()) {
       try {
         this.logger.trace({ ev }, 'event')
@@ -636,8 +650,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
                 resolver(ev)
               }
             }
-            this.emit(ev.event, ev)
-            this.emit('ALL', ev)
+            publish(ev)
             break
           }
 
@@ -650,24 +663,21 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
                 resolver(ev)
               }
             }
-            this.emit(ev.event, ev)
-            this.emit('ALL', ev)
+            publish(ev)
             break
           }
 
           case 'CUSTOM': {
             const subclass = ev.body.data['Event-Subclass']
             if (typeof subclass === 'string') {
-              this.custom.emit(subclass, ev)
+              notify(() => this.custom.emit(subclass, ev))
             }
-            this.emit(ev.event, ev)
-            this.emit('ALL', ev)
+            publish(ev)
             break
           }
 
           default: {
-            this.emit(ev.event, ev)
-            this.emit('ALL', ev)
+            publish(ev)
             break
           }
         }
