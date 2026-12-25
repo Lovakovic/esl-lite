@@ -97,7 +97,10 @@ Once logged in, the client does not give up on a connection which is silent but 
 | `replyTimeout`   | `0`: no limit                                                 | A reply got lost, but the connection still works. Commands are sent one at a time, so that all the others wait, and time out, until the connection ends. With this option the client reconnects if there is no reply within that time. |
 | `keepAliveDelay` | the system's: on Linux 2 hours, and gives up 11 minutes later | FreeSwitch vanished, and you only listen for events. The client checks an idle connection after this delay, and gives up 10 seconds later. From 1,000 to 32,767,000.                                                                   |
 
-For both, use more than the longest interruption after which you still want the events.
+Neither is free of charge:
+
+- `replyTimeout`: use more than twice the longest interruption after which you still want the events. Once the network is back it can take as long again until the system sends the command once more.
+- `keepAliveDelay`: whatever its value, the connection is dropped, and the events which are on their way are lost, if FreeSwitch cannot be reached during the 10 seconds of a check.
 
 ## Documentation
 
@@ -131,7 +134,7 @@ New options; nothing changes if you do not use them:
 
 What you might have to change:
 
-- Replies are complete: `-ERR no such channel: 1234` used to be reported as `-ERR no such channel`, and `+OK Job-UUID: 7f4d…` as `+OK Job-UUID`. Review the places where you compare a reply with a fixed text.
+- Replies are complete: `-ERR no such channel: 1234` used to be reported as `-ERR no such channel`, and `+OK Job-UUID: 7f4d…` as `+OK Job-UUID`. Review the places where you compare a reply with a fixed text. The same goes for the values in `text/event-plain` events, if a subclass asks for them.
 - The log level set with `log` is set again upon reconnection, where `client.logs` used to go silent. Use `nolog` to stop.
 - A refused password, a refused connection (ACL), and a connection dropped by the client are logged as errors. Review your alerts.
 - Blank lines and `Content-Length` are removed from commands and their arguments, and a carriage return becomes a newline: they used to break the replies to the commands that followed. Use `sendeventWithBody` to send a text which contains blank lines.
@@ -141,14 +144,14 @@ What you might have to change:
 
 Connections:
 
-- If FreeSwitch closes the connection as soon as it is opened (wrong password, ACL), and does so several times in a row, the client waits before it tries again: 100 ms, then longer each time, up to 1 second. It used to try again at once, hundreds of times per second.
+- If FreeSwitch closes the connection within a second (wrong password, ACL), and does so several times in a row, the client waits before it tries again: 100 ms, then longer each time, up to 1 second. It used to try again at once, hundreds of times per second.
 - After an error other than `ECONNREFUSED` the pause also grows, up to 1 second; it used to remain the same. After a connection which lasted for a second or more, it starts over from the shortest one.
 - An attempt to connect ends after 10 seconds, and the next one follows.
-- A connection is dropped if nothing comes from FreeSwitch for 5 minutes while the client waits for the password request, for the reply to the password, or for the end of the connection after a disconnect notice.
+- A connection is dropped if nothing comes from FreeSwitch for 5 minutes while the client waits for the password request, for the reply to the password, or for the end of the connection after a disconnect notice (there, `replyTimeout` applies if it is shorter).
 - Commands are not sent before FreeSwitch asks for the password (`auth/request`); they used to get the wrong replies.
 - `event json` commands are sent ahead of the commands which are waiting. Do not rely on their order.
 - An event with an unknown name no longer closes the connection.
-- The password is no longer written to the logs. It was, as a list of bytes, at the `debug` level, and as a warning if the connection was cut during the login: if you keep such logs, consider changing the password.
+- The password is no longer written to the logs. It was, as a list of bytes, at the `debug` level, and as a warning if the connection was cut during the login: if you keep such logs, consider changing the password. The entries `lite.write completed` and `lite.write failed` contain `login: true` instead of `request` for the commands which the client sends on its own (`auth`, `event json`, and `log` upon reconnection).
 
 As before, a command which was in progress when the connection was cut is sent again, and might be executed twice; and a command which timed out is still sent once FreeSwitch is back.
 

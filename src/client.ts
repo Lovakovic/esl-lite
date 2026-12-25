@@ -46,7 +46,9 @@ export class FreeSwitchClient extends FreeSwitchResponse {
      * But the reply might only be late: FreeSwitch is stopped or stalled, the
      * network is down, or your application did not process yet all the events
      * which came before it. The events which are on their way are then lost. Use
-     * more than the longest interruption after which you still want them.
+     * more than twice the longest interruption after which you still want them:
+     * once the network is back it can take as long again until the system sends
+     * the command once more.
      */
     replyTimeout?: number
     /**
