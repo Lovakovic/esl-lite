@@ -15,6 +15,7 @@
     <configuration name="modules.conf">
       <modules>
         <load module="mod_console"/>
+        <load module="mod_logfile"/>
         <load module="mod_event_socket"/>
         <load module="mod_commands"/>
         <load module="mod_dptools"/>
@@ -25,6 +26,18 @@
     <configuration name="console.conf">
       <mappings><map name="all" value="err,crit,alert"/></mappings>
       <settings><param name="loglevel" value="err" /></settings>
+    </configuration>
+    <configuration name="logfile.conf">
+      <settings><param name="rotate-on-hup" value="false"/></settings>
+      <profiles>
+        <profile name="default">
+          <settings>
+            <param name="logfile" value="@DIR@/marks.log"/>
+            <param name="rollover" value="0"/>
+          </settings>
+          <mappings><map name="all" value="err"/></mappings>
+        </profile>
+      </profiles>
     </configuration>
     <configuration name="event_socket.conf">
       <settings>

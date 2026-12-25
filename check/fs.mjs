@@ -1,6 +1,12 @@
 /* Start, stop, and watch a real FreeSwitch. FREESWITCH is the binary. */
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -46,6 +52,18 @@ export class FreeSwitch {
     )
     const child = this.child
     this.exited = new Promise((r) => child.once('exit', r))
+  }
+  /* What FreeSwitch itself wrote for each `log err mark-…` it carried out,
+   * without any connection in between: mark -> when (a list) */
+  marks() {
+    const all = new Map()
+    const dir = join(this.dir, 'db')
+    for (const name of readdirSync(dir).filter((n) => n.startsWith('marks')))
+      for (const [, at, mark] of readFileSync(join(dir, name), 'utf8').matchAll(
+        /^(\S+ [\d:.]+) .*(mark-\d+)/gm
+      ))
+        all.set(mark, [...(all.get(mark) ?? []), Date.parse(at)])
+    return all
   }
   signal(s) {
     this.child.kill(s)
