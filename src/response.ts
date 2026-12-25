@@ -126,7 +126,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    * client.logs.on('log', (data) => { … })
    * ```
    *
-   * The level is set again upon reconnection.
+   * The level is set again upon reconnection: the last one which FreeSwitch
+   * accepted, even if the reply came after `timeout`. Use `nolog` to stop.
    *
    * This method is not expected to throw / return a rejected Promise.
    */
@@ -136,11 +137,13 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
     options?: CommandOptions
   ): SendResult {
     const command = level != null ? `log ${level}` : 'log'
-    const res = await this.send(command, {}, undefined, timeout, options)
-    if (!(res instanceof Error)) {
-      this.logCommand = command
-    }
-    return res
+    return await this.send(
+      command,
+      {},
+      undefined,
+      timeout,
+      this.trackLogCommand(command, options)
+    )
   }
 
   /**
@@ -149,11 +152,13 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    * This method is not expected to throw / return a rejected Promise.
    */
   async nolog(timeout: number, options?: CommandOptions): SendResult {
-    const res = await this.send('nolog', {}, undefined, timeout, options)
-    if (!(res instanceof Error)) {
-      this.logCommand = undefined
-    }
-    return res
+    return await this.send(
+      'nolog',
+      {},
+      undefined,
+      timeout,
+      this.trackLogCommand(undefined, options)
+    )
   }
 
   /**
@@ -465,10 +470,29 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    */
   private readonly registeredCustomSubsclasses = new Set<string>()
   /**
-   * Latest `log` command which succeeded, unless `nolog` followed.
+   * Latest `log` command which FreeSwitch carried out, unless `nolog` followed.
    * This is used to re-send it when reconnecting.
    */
   private logCommand: string | undefined
+
+  /**
+   * Keep track of `log` and `nolog` (`undefined`), whatever their caller was told.
+   */
+  private trackLogCommand(
+    command: string | undefined,
+    options: CommandOptions | undefined
+  ): InternalCommandOptions {
+    return {
+      ...options,
+      onOutcome: (carriedOut) => {
+        /* If we will never know: do not go back to the level before this one,
+         * but do not start sending `log` either. */
+        if (carriedOut || this.logCommand != null) {
+          this.logCommand = command
+        }
+      },
+    }
+  }
 
   private sendNextCommand: () => void = () => {
     this.logger.info({}, 'this.sendNextCommand called before connect()')
@@ -531,6 +555,10 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       if (currentCommand != null) {
         const delay = performance.now() - currentCommand.queued
         this.logger.debug({ delay }, 'Command round-trip time')
+        const { replyText } = reply.headers
+        if (replyText != null && !replyText.startsWith('-')) {
+          currentCommand.onOutcome?.(true)
+        }
         currentCommand.resolve(reply)
         currentCommand = undefined
       } else {
@@ -572,6 +600,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
           if (ev instanceof FreeSwitchReplyOverdueError) {
             /* FreeSwitch might have executed the command, or might still do so
              * if it was only stalled: do not send it a second time. */
+            currentCommand?.onOutcome?.(false)
             currentCommand?.resolve(
               new FreeSwitchTimeoutError(ev.delay, 'reply')
             )
@@ -802,6 +831,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    */
   private expire(request: CommandRequest) {
     request.expired = true
+    request.onOutcome?.(false)
     this.expiredCommands++
     if (this.expiredCommands * 2 > this.queue.size) {
       const remaining = [...this.queue].filter((item) => item.expired !== true)
@@ -911,6 +941,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       | FreeSwitchApplicationEndedError
       | FreeSwitchTimeoutError
     >((resolve) => {
+      const { onOutcome } = (options ?? {}) as InternalCommandOptions
       const request: CommandRequest = {
         buf: buildCommand(command, commandHeaders, commandBody),
         resolve: (result) => {
@@ -918,6 +949,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
           resolve(result)
         },
         queued: performance.now(),
+        ...(onOutcome == null ? {} : { onOutcome }),
       }
       this.queue.enqueue(request)
       this.sendNextCommand()
@@ -1152,6 +1184,14 @@ export type CommandOptions = {
    * the previous one.
    */
   dropOnTimeout?: boolean
+}
+
+type InternalCommandOptions = CommandOptions & {
+  /**
+   * Called with `true` once FreeSwitch carried out the command, even if this is
+   * long after `timeout`; or with `false` when we give up on the command.
+   */
+  onOutcome?: (carriedOut: boolean) => void
 }
 
 /**
@@ -1397,6 +1437,8 @@ type CommandRequest = {
   login?: true
   /** The command timed out with `dropOnTimeout`: do not send it (again). */
   expired?: true
+  /** See `InternalCommandOptions` */
+  onOutcome?: (carriedOut: boolean) => void
   resolve: (
     result:
       | FreeSwitchParserData
