@@ -1027,8 +1027,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
 /**
  * Build a single command for FreeSwitch.
  *
- * @param command — the mod_event_socket command
- * @param headers — headers sent along with the command
+ * @param command — the mod_event_socket command; it is sent as is if there are no headers and no body
+ * @param headers — headers sent along with the command; `Content-Length` is ignored, since it is computed from the body
  * @param body — body of the command
  */
 const buildCommand = (
@@ -1036,35 +1036,43 @@ const buildCommand = (
   headers: ValueMap,
   body: undefined | { contentType: string; content: Buffer }
 ): Buffer => {
-  const list: Buffer[] = []
-  list.push(Buffer.from(`${command}\n`))
+  const list = [command]
   for (const key of Object.getOwnPropertyNames(headers)) {
     const value = headers[key]
     if (value != null) {
       switch (typeof value) {
         case 'string':
-          list.push(Buffer.from(`${key}: ${value}\n`))
+          list.push(`${key}: ${value}`)
           break
         case 'number':
-          list.push(Buffer.from(`${key}: ${value.toString(10)}\n`))
+          list.push(`${key}: ${value.toString(10)}`)
           break
         case 'boolean':
-          list.push(Buffer.from(`${key}: ${value ? 'true' : 'false'}\n`))
+          list.push(`${key}: ${value ? 'true' : 'false'}`)
           break
       }
     }
   }
-  if (body != null) {
-    list.push(Buffer.from(`Content-Type: ${body.contentType}\n`))
-    list.push(
-      Buffer.from(`Content-Length: ${body.content.length.toFixed(0)}\n`)
-    )
+  if (list.length === 1 && body == null) {
+    /* Nothing to add; this might be an entire message with its own headers and
+     * body, built by a subclass. */
+    return Buffer.from(`${command}\n\n`)
   }
-  list.push(Buffer.from('\n'))
+  /* The command and the values might contain newlines: look at each line.
+   * For FreeSwitch a carriage return is enough to end one. */
+  const lines = list
+    .join('\n')
+    .split(/\r\n?|\n/)
+    /* FreeSwitch would wait for content we do not have, and never reply. */
+    .filter((line) => !/^content-length\s*:/i.test(line))
   if (body != null) {
-    list.push(body.content)
+    lines.push(`Content-Type: ${body.contentType}`)
+    lines.push(`Content-Length: ${body.content.length.toFixed(0)}`)
   }
-  return Buffer.concat(list)
+  return Buffer.concat([
+    Buffer.from(`${lines.join('\n')}\n\n`),
+    ...(body != null ? [body.content] : []),
+  ])
 }
 
 /**
