@@ -12,6 +12,15 @@ import {
 import { type Logger } from 'pino'
 import { ulid } from 'ulidx'
 
+/**
+ * How long to wait for the reply to a command, at least, before the connection
+ * is considered to be broken. FreeSwitch replies right away to all the commands
+ * we send, even if they take time to complete (`api` is the only one which does
+ * not, but we use `bgapi`); this only needs to be longer than the time it might
+ * be stalled for.
+ */
+const REPLY_OVERDUE_MS = 30_000
+
 export class EslLite {
   public readonly ref = ulid()
 
@@ -38,7 +47,9 @@ export class EslLite {
   }
 
   connect(): AsyncIterable<
-    FreeSwitchParserNonEmptyBufferAtEndError | ProcessedEvents
+    | FreeSwitchParserNonEmptyBufferAtEndError
+    | FreeSwitchReplyOverdueError
+    | ProcessedEvents
   > {
     return async function* (this: EslLite) {
       this.logger.debug({}, 'connect')
@@ -71,7 +82,31 @@ export class EslLite {
           drain()
         })
 
+        /* Our caller waits for the reply to a command before it sends the next
+         * one: should a reply never come, no command would ever be sent again
+         * on this connection.
+         * This is done in two steps, so that a reply which is already there
+         * gets processed first if our own process was stalled. */
+        let overdue: NodeJS.Timeout | undefined
+        let gaveUp = false
+        const awaitReply = (steps = 2) => {
+          clearTimeout(overdue)
+          overdue = setTimeout(() => {
+            if (steps > 1) {
+              awaitReply(steps - 1)
+              return
+            }
+            this.logger.error(
+              { delay: REPLY_OVERDUE_MS },
+              'No reply from FreeSwitch, dropping the connection'
+            )
+            gaveUp = true
+            socket.destroy()
+          }, REPLY_OVERDUE_MS / 2)
+        }
+
         const writer = (request: WriteRequest) => {
+          awaitReply()
           pendingWrites.push(request)
           drain()
         }
@@ -92,6 +127,12 @@ export class EslLite {
               ) {
                 this.ee.on('write', writer)
               }
+              if (
+                !(ev instanceof Error) &&
+                ev.event === 'freeswitch_command_reply'
+              ) {
+                clearTimeout(overdue)
+              }
               yield ev
               /* Disconnect notice is a graceful close — let the socket drain naturally
                * so the parser can emit NonEmptyBufferAtEnd if junk data follows. */
@@ -107,6 +148,7 @@ export class EslLite {
           this.logger.error({ err }, 'connect')
         }
         this.ee.removeListener('write', writer)
+        clearTimeout(overdue)
         try {
           const closeErr = new FreeSwitchWriteError('socket closed')
           const all =
@@ -119,6 +161,9 @@ export class EslLite {
           this.logger.error({ err }, 'resolve')
         }
         socket.end()
+        if (gaveUp) {
+          yield new FreeSwitchReplyOverdueError(REPLY_OVERDUE_MS)
+        }
       }
 
       this.logger.info({}, 'Application ended')
@@ -135,6 +180,14 @@ export class FreeSwitchWriteError extends Error {
   override name = 'FreeSwitchWriteError' as const
   constructor(err: unknown) {
     super('Write error', { cause: err })
+  }
+}
+
+/** (internal) The last command was sent, but there was no reply to it. */
+export class FreeSwitchReplyOverdueError extends Error {
+  override name = 'FreeSwitchReplyOverdueError' as const
+  constructor(public readonly delay: number) {
+    super('Reply overdue')
   }
 }
 

@@ -12,7 +12,11 @@ import { type Headers } from './headers.js'
 import { type EventName } from './event-names.js'
 import { jsonParseBuffer, type JSONValue } from './json-value.js'
 import { Body } from './body.js'
-import { EslLite, FreeSwitchWriteError } from './lite.js'
+import {
+  EslLite,
+  FreeSwitchReplyOverdueError,
+  FreeSwitchWriteError,
+} from './lite.js'
 import { FreeSwitchParserNonEmptyBufferAtEndError } from './parser.js'
 import {
   FreeSwitchDisconnectNotice,
@@ -489,6 +493,15 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
               'Buffer non-empty at end of stream'
             )
             this.stats.nonEmptyBufferAtEnd++
+            continue
+          }
+          if (ev instanceof FreeSwitchReplyOverdueError) {
+            /* FreeSwitch might have executed the command, or might still do so
+             * if it was only stalled: do not send it a second time. */
+            currentCommand?.resolve(
+              new FreeSwitchTimeoutError(ev.delay, 'reply')
+            )
+            currentCommand = undefined
             continue
           }
           if (ev instanceof FreeSwitchMissingContentTypeError) {
