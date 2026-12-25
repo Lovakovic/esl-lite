@@ -12,20 +12,41 @@ if (process.argv[2] === 'traffic') {
   const [port, rate] = process.argv.slice(3).map(Number)
   let n = 0
   let sequences = 0
-  const o = new Observer(port, (e) => { if (e['Event-Subclass'] === 'check::one') sequences++ })
+  const o = new Observer(port, (e) => {
+    if (e['Event-Subclass'] === 'check::one') sequences++
+  })
   await o.up()
   process.send('up')
   let on = true
-  setInterval(() => { if (on) for (let i = 0; i < rate / 20; i++) { n++; o.send(`sendevent CUSTOM\nEvent-Subclass: check::one\nNumber: ${n}`) } }, 50)
-  process.on('message', async () => { on = false; await sleep(1500); process.send({ sent: sequences }); process.exit() })
+  setInterval(() => {
+    if (on)
+      for (let i = 0; i < rate / 20; i++) {
+        n++
+        o.send(`sendevent CUSTOM\nEvent-Subclass: check::one\nNumber: ${n}`)
+      }
+  }, 50)
+  process.on('message', async () => {
+    on = false
+    await sleep(1500)
+    process.send({ sent: sequences })
+    process.exit()
+  })
 } else {
-  const [build, port, seconds, times = '1', gap = '50', rate = '100'] = process.argv.slice(2)
+  const [build, port, seconds, times = '1', gap = '50', rate = '100'] =
+    process.argv.slice(2)
   const { FreeSwitchClient } = await import(pathToFileURL(resolve(build)).href)
   const fs = new FreeSwitch(Number(port))
   fs.start()
   const errors = []
   const q = () => {}
-  const logger = { trace: q, debug: q, info: q, warn: q, error: (o, m) => errors.push(m), child: () => logger }
+  const logger = {
+    trace: q,
+    debug: q,
+    info: q,
+    warn: q,
+    error: (o, m) => errors.push(m),
+    child: () => logger,
+  }
   const o = new Observer(Number(port), q)
   await o.up()
   o.close()
@@ -42,16 +63,31 @@ if (process.argv[2] === 'traffic') {
   for (let i = 0; i < Number(times); i++) {
     const p = client.bgapi(`echo ${i}`, 300_000)
     void p.then((r) => told.push(r instanceof Error ? r.name : 'ok'))
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(seconds) * 1000)
+    Atomics.wait(
+      new Int32Array(new SharedArrayBuffer(4)),
+      0,
+      0,
+      Number(seconds) * 1000
+    )
     await sleep(Number(gap))
   }
   const started = Date.now()
-  while (told.length < Number(times) && Date.now() < started + 60_000) await sleep(50)
+  while (told.length < Number(times) && Date.now() < started + 60_000)
+    await sleep(50)
   const answer = message()
   traffic.send('stop')
   const { sent } = await answer
   await sleep(1500)
-  console.log(JSON.stringify({ blocked: `${times} * ${seconds}s, ${gap}ms between`, logins: Number(client.stats.authRequest), told: told.join(), sent, received: got.size, errors }))
+  console.log(
+    JSON.stringify({
+      blocked: `${times} * ${seconds}s, ${gap}ms between`,
+      logins: Number(client.stats.authRequest),
+      told: told.join(),
+      sent,
+      received: got.size,
+      errors,
+    })
+  )
   client.end()
   fs.signal('SIGKILL')
   process.exit(0)

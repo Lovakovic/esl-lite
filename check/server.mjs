@@ -16,7 +16,9 @@ const tell = (m) => process.send?.({ at: Date.now(), ...m })
 const jsonEvent = (body) => {
   const b = Buffer.from(JSON.stringify(body))
   return Buffer.concat([
-    Buffer.from(`Content-Length: ${b.length}\nContent-Type: text/event-json\n\n`),
+    Buffer.from(
+      `Content-Length: ${b.length}\nContent-Type: text/event-json\n\n`
+    ),
     b,
   ])
 }
@@ -112,11 +114,15 @@ const server = createServer((socket) => {
       while (buf[0] === 10) buf = buf.subarray(1)
       const end = buf.indexOf('\n\n')
       if (end < 0) break
-      const [line, ...hs] = buf.subarray(0, end).toString().split(/[\r\n]+/)
+      const [line, ...hs] = buf
+        .subarray(0, end)
+        .toString()
+        .split(/[\r\n]+/)
       const headers = {}
       for (const h of hs) {
         const i = h.indexOf(':')
-        if (i > 0) headers[h.slice(0, i).toLowerCase()] ??= h.slice(i + 1).trim()
+        if (i > 0)
+          headers[h.slice(0, i).toLowerCase()] ??= h.slice(i + 1).trim()
       }
       const total = end + 2 + Number(headers['content-length'] ?? 0)
       if (buf.length < total) {
@@ -134,7 +140,8 @@ const server = createServer((socket) => {
   if (paused) socket.pause()
   socket.write('Content-Type: auth/request\n\n')
 })
-const listen = () => server.listen(port, '127.0.0.1', () => tell({ listening: true }))
+const listen = () =>
+  server.listen(port, '127.0.0.1', () => tell({ listening: true }))
 process.on('message', (m) => {
   if (m.listen) listen()
   if (m.unlisten) server.close()

@@ -17,32 +17,68 @@ const o = new Observer(Number(port), (e) => {
 })
 await o.up()
 const q = () => {}
-const logger = { trace: q, debug: q, info: q, warn: q, error: q, child: () => logger }
-const client = new FreeSwitchClient({ host: '127.0.0.2', port: Number(port), logger })
+const logger = {
+  trace: q,
+  debug: q,
+  info: q,
+  warn: q,
+  error: q,
+  child: () => logger,
+}
+const client = new FreeSwitchClient({
+  host: '127.0.0.2',
+  port: Number(port),
+  logger,
+})
 await client.bgapi('status', 5000)
 await sleep(1500)
 const told = {}
 const note = (name, p) => {
   const t = Date.now()
-  void p.then((r) => (told[name] = `${r instanceof Error ? r.name.replace(/FreeSwitch|Error/g, '') : 'ok'}@${Math.round((Date.now() - t) / 1000)}`))
+  void p.then(
+    (r) =>
+      (told[name] =
+        `${r instanceof Error ? r.name.replace(/FreeSwitch|Error/g, '') : 'ok'}@${Math.round((Date.now() - t) / 1000)}`)
+  )
 }
 note('jobDuring', client.bgapi('msleep 10000', 150_000))
-note('jobAfter', client.bgapi(`msleep ${(Number(seconds) + 25) * 1000}`, 150_000))
+note(
+  'jobAfter',
+  client.bgapi(`msleep ${(Number(seconds) + 25) * 1000}`, 150_000)
+)
 await sleep(500)
 const rule = (op) => {
-  for (const r of [['-d', '127.0.0.2', '-p', 'tcp', '--dport', port], ['-s', '127.0.0.2', '-p', 'tcp', '--sport', port]])
+  for (const r of [
+    ['-d', '127.0.0.2', '-p', 'tcp', '--dport', port],
+    ['-s', '127.0.0.2', '-p', 'tcp', '--sport', port],
+  ])
     execFileSync('iptables', ['-w', op, 'INPUT', ...r, '-j', 'DROP'])
 }
 what === 'stop' ? fs.signal('SIGSTOP') : rule('-A')
 await sleep(200)
 for (const n of ['A', 'B', 'C'])
-  note(n, client.sendevent('CUSTOM', { 'Event-Subclass': 'check::order', Name: n }, 150_000))
+  note(
+    n,
+    client.sendevent(
+      'CUSTOM',
+      { 'Event-Subclass': 'check::order', Name: n },
+      150_000
+    )
+  )
 await sleep(Number(seconds) * 1000)
 what === 'stop' ? fs.signal('SIGCONT') : rule('-D')
 over = Date.now()
-while (Object.keys(told).length < 5 && Date.now() < over + 160_000) await sleep(100)
+while (Object.keys(told).length < 5 && Date.now() < over + 160_000)
+  await sleep(100)
 await sleep(what === 'cut' ? 20_000 : 3000)
-console.log(JSON.stringify({ case: what + seconds, order: runs.map(([n]) => n).join(''), at: runs.map(([, t]) => ((t - over) / 1000).toFixed(1)).join(), told }))
+console.log(
+  JSON.stringify({
+    case: what + seconds,
+    order: runs.map(([n]) => n).join(''),
+    at: runs.map(([, t]) => ((t - over) / 1000).toFixed(1)).join(),
+    told,
+  })
+)
 client.end()
 fs.signal('SIGKILL')
 process.exit(0)

@@ -21,10 +21,18 @@ const seconds = Number(/\d+$/.exec(what)?.[0] ?? 0)
 const kindOf = what.replace(/\d+$/, '')
 
 const types = [
-  'CHANNEL_CREATE', 'CHANNEL_ANSWER', 'CHANNEL_EXECUTE', 'CHANNEL_PARK',
-  'CHANNEL_HANGUP', 'CHANNEL_HANGUP_COMPLETE', 'CHANNEL_DESTROY',
-  'PLAYBACK_START', 'PLAYBACK_STOP', 'CHANNEL_EXECUTE_COMPLETE',
-  'BACKGROUND_JOB', 'HEARTBEAT',
+  'CHANNEL_CREATE',
+  'CHANNEL_ANSWER',
+  'CHANNEL_EXECUTE',
+  'CHANNEL_PARK',
+  'CHANNEL_HANGUP',
+  'CHANNEL_HANGUP_COMPLETE',
+  'CHANNEL_DESTROY',
+  'PLAYBACK_START',
+  'PLAYBACK_STOP',
+  'CHANNEL_EXECUTE_COMPLETE',
+  'BACKGROUND_JOB',
+  'HEARTBEAT',
 ]
 const subclasses = ['check::one', 'check::two', 'check::three']
 const wanted = new Set([...types, ...subclasses])
@@ -48,7 +56,10 @@ await observer.up()
 const errors = {}
 const q = () => {}
 const logger = {
-  trace: q, debug: q, info: q, warn: q,
+  trace: q,
+  debug: q,
+  info: q,
+  warn: q,
   error: (o, m) => (errors[m] = (errors[m] ?? 0) + 1),
   child: () => logger,
 }
@@ -72,7 +83,9 @@ await sleep(500)
 let calls = 0
 const traffic = setInterval(() => {
   const uuid = `call-${++calls}`
-  observer.send(`bgapi originate {origination_uuid=${uuid}}null/x 'playback:tone_stream://%(300\\,0\\,400),park' inline`)
+  observer.send(
+    `bgapi originate {origination_uuid=${uuid}}null/x 'playback:tone_stream://%(300\\,0\\,400),park' inline`
+  )
   observer.send(`bgapi sched_api +2 none uuid_kill ${uuid}`)
   observer.send(`sendevent CUSTOM\nEvent-Subclass: ${subclasses[calls % 3]}`)
 }, 500)
@@ -87,7 +100,11 @@ const ask = (kind, timeout) => {
   const p =
     kind === 'bgapi'
       ? client.bgapi(`echo ${name}`, timeout)
-      : client.hangup_uuid(c.uuid = parked.shift(), 'NORMAL_CLEARING', timeout)
+      : client.hangup_uuid(
+          (c.uuid = parked.shift()),
+          'NORMAL_CLEARING',
+          timeout
+        )
   void p.then((r) => {
     c.told = r instanceof Error ? r.name.replace(/FreeSwitch|Error/g, '') : 'ok'
     c.toldAt = Date.now()
@@ -147,7 +164,8 @@ const over = Date.now()
 /* Until the client is well again */
 let first
 while (Date.now() < over + (kindOf === 'vanish' ? 400_000 : 150_000)) {
-  for (const { at } of received.values()) if (at > over + 5 && !(first < at)) first = at
+  for (const { at } of received.values())
+    if (at > over + 5 && !(first < at)) first = at
   if (first) break
   await sleep(20)
 }
@@ -159,7 +177,11 @@ await sleep(12_000)
 clearInterval(traffic)
 await sleep(3500)
 /* The end: whatever is still owed */
-for (const e = Date.now() + 60_000; commands.some((c) => !c.told) && Date.now() < e; ) await sleep(100)
+for (
+  const e = Date.now() + 60_000;
+  commands.some((c) => !c.told) && Date.now() < e;
+)
+  await sleep(100)
 
 const lost = {}
 let lostCount = 0
@@ -176,22 +198,38 @@ for (const [key, { name, at }] of truth) {
     if (at > steady) lostLate++
   }
 }
-const again = new Set([...received.values()].filter((r) => r.at > steady).map((r) => r.name))
+const again = new Set(
+  [...received.values()].filter((r) => r.at > steady).map((r) => r.name)
+)
 const tally = {}
 for (const c of commands) {
-  const runs = c.kind === 'bgapi' ? jobs.filter((j) => j === c.name).length : gone.has(c.uuid) ? 1 : 0
+  const runs =
+    c.kind === 'bgapi'
+      ? jobs.filter((j) => j === c.name).length
+      : gone.has(c.uuid)
+        ? 1
+        : 0
   const k = `${c.kind}/${c.timeout / 1000}s ${c.told ?? 'NOTHING'} run ${runs}`
   tally[k] = (tally[k] ?? 0) + 1
 }
 console.log(
   JSON.stringify({
-    case: what, mode,
+    case: what,
+    mode,
     sent: [...truth.values()].filter((t) => t.at >= began - 5000).length,
-    lost: lostCount, lostTypes: lost, lastLostAfter: lastLost, twice,
-    broken: observer.broken, flowAfter: first ? first - over : null,
+    lost: lostCount,
+    lostTypes: lost,
+    lastLostAfter: lastLost,
+    twice,
+    broken: observer.broken,
+    flowAfter: first ? first - over : null,
     outage: over - began,
-    notAgain: [...wanted].filter((w) => !again.has(w)), notSeen: [...wanted].filter((w) => !tail.has(w)), lostLate,
-    logins: Number(client.stats.authRequest), errors, tally,
+    notAgain: [...wanted].filter((w) => !again.has(w)),
+    notSeen: [...wanted].filter((w) => !tail.has(w)),
+    lostLate,
+    logins: Number(client.stats.authRequest),
+    errors,
+    tally,
   })
 )
 client.end()

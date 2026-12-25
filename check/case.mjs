@@ -16,7 +16,10 @@ const timeout = Number(timeoutText)
 const quiet = () => {}
 const errors = []
 const logger = {
-  trace: quiet, debug: quiet, info: quiet, warn: quiet,
+  trace: quiet,
+  debug: quiet,
+  info: quiet,
+  warn: quiet,
   error: (o, m) => errors.push(m),
   child: () => logger,
 }
@@ -27,7 +30,10 @@ const log = []
 const waiters = []
 /* accepted: the outcome must still be pending when the event strikes */
 const jobDelay = state === 'accepted' ? 1500 : 200
-const server = fork(fileURLToPath(new URL('server.mjs', import.meta.url)), [port, jobDelay])
+const server = fork(fileURLToPath(new URL('server.mjs', import.meta.url)), [
+  port,
+  jobDelay,
+])
 server.on('message', (m) => {
   log.push(m)
   for (const w of [...waiters])
@@ -63,15 +69,18 @@ const issue = (name, big = false) => {
   told[name] = null
   void p.then((r) => {
     let ok = r instanceof Error ? r.name.replace(/FreeSwitch|Error/g, '') : 'ok'
-    if (ok === 'ok' && kind === 'bgapi' && !r.body.response.includes(name)) ok = 'WRONG'
-    if (ok === 'ok' && kind === 'command' && r.body.uniqueID !== name) ok = 'WRONG'
+    if (ok === 'ok' && kind === 'bgapi' && !r.body.response.includes(name))
+      ok = 'WRONG'
+    if (ok === 'ok' && kind === 'command' && r.body.uniqueID !== name)
+      ok = 'WRONG'
     told[name] = { says: ok, after: Date.now() - started, at: Date.now() }
   })
 }
 
 await seen((m) => m.login === 1)
 await sleep(1500) /* a lasting connection */
-const names = state === 'unflushed' || state === 'accepted' ? ['A'] : ['A', 'B', 'C']
+const names =
+  state === 'unflushed' || state === 'accepted' ? ['A'] : ['A', 'B', 'C']
 const seconds = Number(/\d+$/.exec(event)?.[0] ?? 0)
 const kindOf = event.replace(/\d+$/, '')
 let over /* the event is over, the server is well again */
@@ -88,30 +97,55 @@ if (state === 'disconnected') {
   switch (kindOf) {
     case 'limit':
       server.send({ mute: true })
-      await sleep(500); await back(); await sleep(45_000)
+      await sleep(500)
+      await back()
+      await sleep(45_000)
       break
-    case 'none': await sleep(500); await back(); break
-    case 'cut': await sleep(seconds * 1000); await back(); break
+    case 'none':
+      await sleep(500)
+      await back()
+      break
+    case 'cut':
+      await sleep(seconds * 1000)
+      await back()
+      break
     case 'notice': {
       /* back, but closes the first connection as soon as it is accepted */
-      await sleep(500); await back()
+      await sleep(500)
+      await back()
       const n = log.filter((m) => m.accepted).length
-      await seen((m) => m.accepted === n + 1); server.send({ cut: 'notice' })
+      await seen((m) => m.accepted === n + 1)
+      server.send({ cut: 'notice' })
       await sleep(seconds * 1000)
       break
     }
-    case 'refused': server.send({ refuse: 2 }); await sleep(500); await back(); break
-    case 'end': client.end(); await sleep(500); await back(); break
+    case 'refused':
+      server.send({ refuse: 2 })
+      await sleep(500)
+      await back()
+      break
+    case 'end':
+      client.end()
+      await sleep(500)
+      await back()
+      break
     case 'stall':
-      await back(); process.kill(server.pid, 'SIGSTOP')
-      await sleep(seconds * 1000); process.kill(server.pid, 'SIGCONT')
+      await back()
+      process.kill(server.pid, 'SIGSTOP')
+      await sleep(seconds * 1000)
+      process.kill(server.pid, 'SIGCONT')
   }
 } else {
   if (kindOf === 'stall') {
-    if (state === 'accepted') { issue('A'); await seen((m) => m.run === 'A'); await sleep(200) }
+    if (state === 'accepted') {
+      issue('A')
+      await seen((m) => m.run === 'A')
+      await sleep(200)
+    }
     process.kill(server.pid, 'SIGSTOP')
     await sleep(100)
-    if (state !== 'accepted') names.forEach((n) => issue(n, state === 'unflushed'))
+    if (state !== 'accepted')
+      names.forEach((n) => issue(n, state === 'unflushed'))
     await sleep(seconds * 1000)
     process.kill(server.pid, 'SIGCONT')
   } else {
@@ -122,10 +156,16 @@ if (state === 'disconnected') {
     if (state !== 'unflushed') await seen((m) => m.run === 'A')
     await sleep(200)
     switch (kindOf) {
-      case 'limit': await sleep(45_000); break
-      case 'none': break
-      case 'end': client.end(); break
-      case 'refused': server.send({ refuse: 2 })
+      case 'limit':
+        await sleep(45_000)
+        break
+      case 'none':
+        break
+      case 'end':
+        client.end()
+        break
+      case 'refused':
+        server.send({ refuse: 2 })
       // falls through
       case 'cut':
       case 'notice':
@@ -142,7 +182,8 @@ server.send({ mute: false })
 if (state === 'unflushed') server.send({ pause: false })
 over = Date.now()
 const limit = Date.now() + timeout + 5000
-while (Object.values(told).includes(null) && Date.now() < limit) await sleep(100)
+while (Object.values(told).includes(null) && Date.now() < limit)
+  await sleep(100)
 await sleep(6000)
 /* Whatever still lingers somewhere is carried out on the next connection */
 const beforeLast = log.length
@@ -150,7 +191,9 @@ server.send({ cut: 'fin' })
 await sleep(3000)
 const after = log.slice(beforeLast)
 const result = {}
-const base = Math.min(...Object.values(told).map((t) => (t ? t.at - t.after : Infinity)))
+const base = Math.min(
+  ...Object.values(told).map((t) => (t ? t.at - t.after : Infinity))
+)
 for (const n of names) {
   const runs = log.filter((m) => m.run === n || m.run?.startsWith(`${n} x`))
   result[n] = {
@@ -164,8 +207,15 @@ for (const n of names) {
 }
 console.log(
   JSON.stringify({
-    state, event, kind, timeout, result,
-    order: log.filter((m) => m.run && m.at).map((m) => m.run.slice(0, 1)).join(''),
+    state,
+    event,
+    kind,
+    timeout,
+    result,
+    order: log
+      .filter((m) => m.run && m.at)
+      .map((m) => m.run.slice(0, 1))
+      .join(''),
     accepted: log.filter((m) => m.accepted).length,
     logins: log.filter((m) => m.login).length,
   })

@@ -11,8 +11,11 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 export class FreeSwitch {
   constructor(port) {
     this.port = port
-    this.dir = mkdtempSync(join(process.env.CHECK_DIR ?? tmpdir(), `fs-${port}-`))
-    for (const d of ['conf', 'log', 'db', 'run', 'tmp']) mkdirSync(join(this.dir, d))
+    this.dir = mkdtempSync(
+      join(process.env.CHECK_DIR ?? tmpdir(), `fs-${port}-`)
+    )
+    for (const d of ['conf', 'log', 'db', 'run', 'tmp'])
+      mkdirSync(join(this.dir, d))
     writeFileSync(
       join(this.dir, 'conf/freeswitch.xml'),
       readFileSync(new URL('freeswitch.xml', import.meta.url), 'utf8')
@@ -24,7 +27,21 @@ export class FreeSwitch {
     const d = (n) => join(this.dir, n)
     this.child = spawn(
       binary,
-      ['-nonat', '-nf', '-nc', '-conf', d('conf'), '-log', d('log'), '-db', d('db'), '-run', d('run'), '-temp', d('tmp')],
+      [
+        '-nonat',
+        '-nf',
+        '-nc',
+        '-conf',
+        d('conf'),
+        '-log',
+        d('log'),
+        '-db',
+        d('db'),
+        '-run',
+        d('run'),
+        '-temp',
+        d('tmp'),
+      ],
       { stdio: ['ignore', 'ignore', 'ignore'] }
     )
     const child = this.child
@@ -63,11 +80,17 @@ export class Observer {
         if (buf.length < end + 2 + length) return
         const body = buf.subarray(end + 2, end + 2 + length)
         buf = buf.subarray(end + 2 + length)
-        if (head.includes('auth/request')) s.write('auth ClueCon\n\nevent json ALL\n\n')
+        if (head.includes('auth/request'))
+          s.write('auth ClueCon\n\nevent json ALL\n\n')
         else if (head.includes('+OK event listener')) this.ready = true
         else if (head.includes('text/event-json')) {
           let event
-          try { event = JSON.parse(body.toString()) } catch { this.broken = `${head} | ${body}`; continue }
+          try {
+            event = JSON.parse(body.toString())
+          } catch {
+            this.broken = `${head} | ${body}`
+            continue
+          }
           this.onEvent(event)
         }
       }
