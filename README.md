@@ -58,6 +58,10 @@ These are clearly listed in the TypeScript return types.
 [FreeSwitchClient](https://shimaore.github.io/esl-lite/classes/client.FreeSwitchClient.html)
 is the main class and provides most features.
 
+## Tests
+
+`yarn test` runs the tests which do not need FreeSwitch, `yarn test:live` runs all of them in a container.
+
 ## Source
 
 The primary repository is https://g.rie.re/shimaore/esl-lite
