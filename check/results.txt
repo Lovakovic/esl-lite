@@ -489,3 +489,57 @@ before {"case":"stop35","order":"ABC","at":"0.3,0.3,0.3","told":{"A":"ok@35","B"
      25 {"stall":60000,"margin":100,"connected":2,"asked":2,"runs":3,"told":"Timeout,ok,ok","last":"ok"}
      25 {"stall":60300,"margin":0,"connected":3,"asked":2,"runs":3,"told":"Timeout,ok,ok","last":"ok"}
      25 {"stall":61000,"margin":100,"connected":3,"asked":2,"runs":3,"told":"Timeout,ok,ok","last":"ok"}
+
+
+==== fd0f1fa against c3fd300 ====
+
+Left out: every run which was active while ten FreeSWITCH processes used up the
+memory of the machine (pass 5 of the matrix, pass 2 with dropOnTimeout, 36
+outages, 3 stalls of 21 minutes). They were run again.
+
+matrix.mjs, 6 passes, 232 cells, 2784 runs; the only commands which differ:
+  disconnected refused0 bgapi 2s      ok 6/6 -> Timeout 6/6 (A, B and C)
+  disconnected refused0 command 2s    ok 6/6 -> Timeout 6/6 (A, B and C)
+  disconnected refused0 hangup 2s     ok 6/6 -> Timeout 3/6 (A), 4/6 (B, C)
+  All of them are carried out once, before and after.
+  Order only: a command given before the login is no longer written twice
+  around a disconnect notice (CABC -> ABC).
+
+outages.mjs, events lost, before | after (5 or 6 runs each, busy and quiet)
+  stop15 stop40 stop90 cut15 cut40 cut90 cut330   0 | 0
+  kill       0 (once 7) | 0
+  restart    1-18 | 0-18
+  dark40     2033-2082 | 1233-1247
+  dark90     4041-4069 | 2758-2762
+  vanish40   1584-1634 | 1569-1632
+  cut1000    30348-30397 | 30159-30227 (5 runs, busy)
+  stop1260   0 0 0 0 0 | 72 289 4127 5843 8165 18242 (busy; the limit of 20
+             minutes; four of the latter during the overload, 72 and 8165 not)
+  Nothing arrives twice; the subscriptions are back after each of them
+  (not seen again within the run for two of the overloaded stop1260 ones).
+
+order.mjs cut 35: A, B, C carried out in order and "ok" 5/5 | 5/5
+idle.mjs: the event during the cut arrives 5/5 | 5/5
+slow-listener.mjs: 9000 of 9000 events, "ok" 3/3 | 3/3
+
+notice.mjs after: B "ok" and sent again 5/5 | Timeout after 30 s, not sent again 5/5
+slow-login.mjs 45: ok, 1 connection 5/5 | Timeout, 4 connections 5/5
+log-late.mjs: a `log` which timed out but was carried out is not set again
+  after a reconnection 4/4 | 4/4. A late `nolog` or `log 1` after `log 7`:
+  silent 4/4 | 7 again 4/4.
+once.mjs: `.then()` without a catch, or an async function which awaits:
+  pending, exit code 0 | exit code 1 at end(), for client, custom and logs.
+  Without `end()` (refused, ACL, server gone, cut): pending | pending.
+
+DROP=1 matrix.mjs fd0f1fa fd0f1fa, 2 passes, 928 runs: 84 commands carried out
+  after their Timeout, each of them the first one, already on its way; none of
+  those behind it. Twice, where the connection was cut within the timeout:
+  sent cut0 bgapi 2s.
+options.mjs
+  5000 commands which time out: 5005 in the queue -> 8 with dropOnTimeout.
+  replyTimeout 0, negative, NaN, Infinity, over 2^31: waits forever.
+  replyTimeout 0.5, 1, 5, 50: a healthy server is left alone.
+  keepAliveDelay below 1000 or above 32767000, negative, NaN, Infinity: the
+  probes of the system, 7200 s; nothing is logged.
+alive.mjs: given up 10 s after the first probe: 1000 -> 11 s, 5000 -> 15 s,
+  20000 -> 30 s (5/5).
