@@ -449,6 +449,9 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
         'sendNextCommand'
       )
 
+      while (this.queue.peek()?.expired === true) {
+        this.queue.dequeue()
+      }
       const queue = this.loginQueue.size > 0 ? this.loginQueue : this.queue
       const request = queue.peek()
 
@@ -531,7 +534,11 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
             this.loginQueue.clear()
 
             /* The command in progress on the previous connection goes first. */
-            if (currentCommand != null && currentCommand.login !== true) {
+            if (
+              currentCommand != null &&
+              currentCommand.login !== true &&
+              currentCommand.expired !== true
+            ) {
               const requeue = [currentCommand, ...this.queue]
               this.queue.clear()
               requeue.forEach((item) => this.queue.enqueue(item))
@@ -682,6 +689,25 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
   /** Queued commands waiting to be sent to FreeSwitch */
   private readonly queue = new Queue<CommandRequest>()
 
+  /** Commands which timed out since we last went over the entire queue */
+  private expiredCommands = 0
+
+  /**
+   * A command timed out: it must not stay in the queue.
+   * Going over the queue takes time if it is a long one. Only do so once the
+   * commands which timed out might be the larger part of it.
+   */
+  private expire(request: CommandRequest) {
+    request.expired = true
+    this.expiredCommands++
+    if (this.expiredCommands * 2 > this.queue.size) {
+      const remaining = [...this.queue].filter((item) => item.expired !== true)
+      this.queue.clear()
+      remaining.forEach((item) => this.queue.enqueue(item))
+      this.expiredCommands = 0
+    }
+  }
+
   /**
    * `auth` and `event json` commands waiting to be sent to FreeSwitch, ahead
    * of any other command.
@@ -781,16 +807,18 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       | FreeSwitchApplicationEndedError
       | FreeSwitchTimeoutError
     >((resolve) => {
-      this.queue.enqueue({
+      const request: CommandRequest = {
         buf: buildCommand(command, commandHeaders, commandBody),
         resolve: (result) => {
           clearTimeout(timer)
           resolve(result)
         },
         queued: performance.now(),
-      })
+      }
+      this.queue.enqueue(request)
       this.sendNextCommand()
       const timer = setTimeout(() => {
+        this.expire(request)
         resolve(new FreeSwitchTimeoutError(timeout, 'sendNextCommand'))
       }, timeout)
     })
@@ -1226,6 +1254,8 @@ type CommandRequest = {
   queued: number
   /** The command was created for the current connection, see `loginQueue` */
   login?: true
+  /** The command timed out: do not send it (again), nobody awaits the result. */
+  expired?: true
   resolve: (
     result:
       | FreeSwitchParserData
