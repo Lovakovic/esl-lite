@@ -76,7 +76,6 @@ export class EslLite {
           drain()
         }
 
-        this.ee.on('write', writer)
         this.logger.debug({}, 'connected')
 
         try {
@@ -85,6 +84,14 @@ export class EslLite {
               yield event
             } else {
               const ev = processRawEvent(event)
+              /* FreeSwitch is not ready before it asks for the password: it
+               * replies with an error to a command received earlier. */
+              if (
+                !(ev instanceof Error) &&
+                ev.event === 'freeswitch_auth_request'
+              ) {
+                this.ee.on('write', writer)
+              }
               yield ev
               /* Disconnect notice is a graceful close — let the socket drain naturally
                * so the parser can emit NonEmptyBufferAtEnd if junk data follows. */
