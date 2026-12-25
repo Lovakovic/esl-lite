@@ -1182,6 +1182,10 @@ export type CommandOptions = {
    * A command which is already on its way to FreeSwitch cannot be called back.
    * There is at most one at any time, since each command waits for the reply to
    * the previous one.
+   *
+   * This does not prevent the command from being executed twice: if the
+   * connection is cut before the reply, and is back before `timeout`, the command
+   * is sent again like any other.
    */
   dropOnTimeout?: boolean
 }

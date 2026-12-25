@@ -42,7 +42,14 @@ client.on('CHANNEL_CREATE', (msg) => {
 })
 
 // Send generic commands
-await client.bgapi('originate sofia/profile/sip:destination@host &park', 1_000)
+const res = await client.bgapi('sofia status', 1_000)
+
+// Start a call, but not later than that
+await client.bgapi(
+  'originate sofia/profile/sip:destination@host &park',
+  10_000,
+  { dropOnTimeout: true }
+)
 
 // For CUSTOM messages with Event-Subclass, use the `.custom` event-emitter.
 client.custom.on('conference::maintenance', (msg) => { … })
@@ -53,7 +60,10 @@ client.custom.on('conference::maintenance', (msg) => { … })
 `esl-lite` should never `throw` or `reject`. Instead, all methods report errors using custom classes.
 These are clearly listed in the TypeScript return types.
 
-The exception is `onceAsync`: its Promise is rejected with a `FreeSwitchApplicationEndedError` if the client ends (`client.end()`) before the event comes.
+There are two exceptions:
+
+- The constructor throws a `RangeError` if `keepAliveDelay` is out of range.
+- `onceAsync` waits forever once the client has ended (`client.end()`), unless you use `onceAsync(event, { rejectOnEnd: true })`: the Promise is then rejected with a `FreeSwitchApplicationEndedError`.
 
 ## When FreeSwitch cannot be reached
 
@@ -70,23 +80,24 @@ Use `dropOnTimeout` for a command which must not be executed late, such as one w
 ```typescript
 await client.bgapi(
   'originate sofia/profile/sip:destination@host &park',
-  5_000,
-  {
-    dropOnTimeout: true,
-  }
+  10_000,
+  { dropOnTimeout: true }
 )
 ```
 
-All the methods which send a command take this option as their last argument. It cannot call back a command which is already on its way to FreeSwitch.
+All the methods which send a command take this option as their last argument. It has its limits:
 
-Two options of the client decide how soon it gives up on a connection which is silent but was not closed. The connection might recover: the events which are late would then be received, while they are lost if the client gives up. This is why both are long by default.
+- It cannot call back a command which is already on its way to FreeSwitch.
+- It does not prevent a second call: if the connection is cut before the reply, and is back before the timeout, the command is sent again like any other.
 
-| Option           | Applies                                | Default                                                               |
-| ---------------- | -------------------------------------- | --------------------------------------------------------------------- |
-| `replyTimeout`   | while a command waits for its reply    | 20 minutes; `0` to wait forever                                       |
-| `keepAliveDelay` | on an idle connection: the first probe | the system's: on Linux 2 hours, and 11 minutes more until it gives up |
+Once logged in, the client does not give up on a connection which is silent but was not closed, since it might recover: the events which are late are then received, while they are lost if the client gives up. Two options of the client, in milliseconds, change this:
 
-Both are in milliseconds. Commands are sent one at a time: if a reply is lost, all the others wait for `replyTimeout`, or until the connection ends.
+| Option           | Default                                                       | What it is good for                                                                                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `replyTimeout`   | `0`: no limit                                                 | A reply got lost, but the connection still works. Commands are sent one at a time, so that all the others wait, and time out, until the connection ends. With this option the client reconnects if there is no reply within that time. |
+| `keepAliveDelay` | the system's: on Linux 2 hours, and gives up 11 minutes later | FreeSwitch vanished, and you only listen for events. The client checks an idle connection after this delay, and gives up 10 seconds later. From 1,000 to 32,767,000.                                                                   |
+
+For both, use more than the longest interruption after which you still want the events.
 
 ## Documentation
 
@@ -111,17 +122,18 @@ Written by [Stéphane Alnet](https://del.igh.tf/ul/stephane-alnet/)
 
 ### Unreleased
 
-New options:
+New options; nothing changes if you do not use them:
 
-- `dropOnTimeout`, for each command: do not send it any more once it timed out. Without it nothing changes: the command is still sent later.
-- `replyTimeout`, for the client: a connection is dropped if a command gets no reply for 20 minutes, where the client used to wait until the connection ended. The command ends with a `FreeSwitchTimeoutError` and is not sent again. Use `0` to wait forever, as before; use a shorter time if you would rather lose events than have commands wait.
-- `keepAliveDelay`, for the client: notice sooner that FreeSwitch vanished if you only listen for events. Without it nothing changes.
+- `dropOnTimeout`, for each command: do not send it any more once it timed out.
+- `replyTimeout`, for the client: reconnect if a command gets no reply for that long. The command ends with a `FreeSwitchTimeoutError` and is not sent again.
+- `keepAliveDelay`, for the client: notice sooner that FreeSwitch vanished if you only listen for events.
+- `rejectOnEnd`, for `onceAsync` and `once`: reject the Promise when the client ends.
 
 What you might have to change:
 
 - Replies are complete: `-ERR no such channel: 1234` used to be reported as `-ERR no such channel`, and `+OK Job-UUID: 7f4d…` as `+OK Job-UUID`. Review the places where you compare a reply with a fixed text.
-- `onceAsync` is rejected with a `FreeSwitchApplicationEndedError` when the client ends; it used to wait forever. Handle the error if you still await an event when you call `end()`.
-- A refused password, a refused connection (ACL), and a missing reply are logged as errors. Review your alerts.
+- The log level set with `log` is set again upon reconnection, where `client.logs` used to go silent. Use `nolog` to stop.
+- A refused password, a refused connection (ACL), and a connection dropped by the client are logged as errors. Review your alerts.
 - Blank lines and `Content-Length` are removed from commands and their arguments, and a carriage return becomes a newline: they used to break the replies to the commands that followed. Use `sendeventWithBody` to send a text which contains blank lines.
 - All the listeners of an event are called, even if one of them throws. If you call `emit` yourself, it throws once they were all called; this is an `AggregateError` if several did.
 - A listener which is added while an event is being sent gets the next one, not that one.
@@ -129,15 +141,16 @@ What you might have to change:
 
 Connections:
 
-- An attempt to connect ends after 10 seconds, and the next one follows. After a connection which did not last, the client waits before it tries again, up to 1 second. Allow for it if your commands have a short timeout.
+- If FreeSwitch closes the connection as soon as it is opened (wrong password, ACL), and does so several times in a row, the client waits before it tries again: 100 ms, then longer each time, up to 1 second. It used to try again at once, hundreds of times per second.
+- After an error other than `ECONNREFUSED` the pause also grows, up to 1 second; it used to remain the same. After a connection which lasted for a second or more, it starts over from the shortest one.
+- An attempt to connect ends after 10 seconds, and the next one follows.
+- A connection is dropped if nothing comes from FreeSwitch for 5 minutes while the client waits for the password request, for the reply to the password, or for the end of the connection after a disconnect notice.
 - Commands are not sent before FreeSwitch asks for the password (`auth/request`); they used to get the wrong replies.
 - `event json` commands are sent ahead of the commands which are waiting. Do not rely on their order.
-- The log level set with `log` is set again upon reconnection. Use `nolog` to stop.
-- A connection is dropped if FreeSwitch does not ask for the password, does not reply to it, or does not close after its disconnect notice, within 30 seconds.
 - An event with an unknown name no longer closes the connection.
 - The password is no longer written to the logs. It was, as a list of bytes, at the `debug` level, and as a warning if the connection was cut during the login: if you keep such logs, consider changing the password.
 
-As before, a command which was in progress when the connection was cut is sent again, and might be executed twice.
+As before, a command which was in progress when the connection was cut is sent again, and might be executed twice; and a command which timed out is still sent once FreeSwitch is back.
 
 ### v3.0
 
