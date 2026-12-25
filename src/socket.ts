@@ -24,8 +24,15 @@ const END_FORCE_CLOSE_MS = 2_000
  */
 const CONNECT_TIMEOUT_MS = 10_000
 
-/** How long to wait (at first) before connecting again */
+/** How long to wait (at first) before connecting again, after an error */
 const MIN_RETRY_TIMEOUT = 200
+
+/**
+ * How long to wait before connecting again if the remote end closed the last
+ * `count` connections as soon as they were opened: 0, 100, 200, 400… ms.
+ */
+const briefTimeout = (count: number): number =>
+  count > 1 ? 50 * 2 ** (count - 1) : 0
 
 export class FreeSwitchSocket {
   private readonly options: {
@@ -73,20 +80,31 @@ export class FreeSwitchSocket {
   connect(): AsyncIterable<Socket> {
     return async function* (this: FreeSwitchSocket) {
       const { maxRetryTimeout } = this.options
-      /* Wait a little longer each time */
-      const next = (retry: number) =>
-        Math.min(Math.floor((retry * 1200) / 1000), maxRetryTimeout)
+      /* How long to wait after an error */
       let retry = MIN_RETRY_TIMEOUT
+      /* Since the last connection which lasted: how many times we got an error,
+       * and how many connections were closed as soon as they were opened */
+      let errors = 0
+      let brief = 0
       let attempt = 0n
       while (this.running) {
         attempt++
         // Create a new socket connection
         const socket = new Socket()
         let connectedAt: number | undefined
-        /* Did we stay connected for a while, or was it a failed attempt? */
-        const lasted = () =>
-          connectedAt != null &&
-          performance.now() - connectedAt >= maxRetryTimeout
+        /* If we stayed connected for a while, start over */
+        const forgetFailures = () => {
+          if (
+            connectedAt != null &&
+            performance.now() - connectedAt >= maxRetryTimeout
+          ) {
+            errors = 0
+            brief = 0
+            retry = MIN_RETRY_TIMEOUT
+            return true
+          }
+          return false
+        }
 
         const endHandler = (): void => {
           socket.end()
@@ -143,20 +161,21 @@ export class FreeSwitchSocket {
             'Socket completed (remote end sent a FIN packet)'
           )
           socket.removeAllListeners()
-          if (lasted()) {
-            /* Reconnect right away */
-            retry = MIN_RETRY_TIMEOUT
-          } else if (this.running) {
-            /* Closed as soon as opened: do not insist */
-            retry = next(retry)
-            await sleep(retry)
+          /* Reconnect right away, unless this happens again and again */
+          if (!forgetFailures()) brief++
+          const pause = Math.min(briefTimeout(brief), maxRetryTimeout)
+          if (this.running && pause > 0) {
+            await sleep(pause)
           }
         } catch (error: unknown) {
           const code =
             typeof error === 'object' && error != null && 'code' in error
               ? error.code
               : undefined
-          retry = lasted() ? MIN_RETRY_TIMEOUT : next(retry)
+          if (!forgetFailures()) errors++
+          if (errors > 1 || code === 'ECONNREFUSED') {
+            retry = Math.min(Math.floor((retry * 1200) / 1000), maxRetryTimeout)
+          }
           this.logger.error(
             {
               attempt,

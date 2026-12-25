@@ -7,9 +7,10 @@
  * the next attempt is immediate, and so on: thousands of connections per
  * second for as long as it lasts, on both sides.
  *
- * Fix: also wait, a little longer each time, after a connection which did not
- * last. After one which did last, reconnect at once as before, and start again
- * with the shortest delay.
+ * Fix: also wait, longer each time, if this happens several times in a row. The
+ * first new attempt still comes at once, so that a command with a short timeout
+ * gets through if FreeSwitch only turned us away once or twice, for example
+ * while it starts. After a connection which lasted, start over.
  */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -38,6 +39,62 @@ const recorder = () => {
 }
 
 void describe('61-reconnect-delay.spec', { timeout: 30_000 }, () => {
+  void it('should wait longer each time, but not the first time', async (t) => {
+    const times: number[] = []
+    await startBoth(
+      t,
+      {
+        password: 'secret',
+        onConnection: () => {
+          times.push(performance.now())
+          return false
+        },
+      },
+      { password: 'wrong', logger: pino({ level: 'silent' }) }
+    )
+    await until(() => times.length === 8, 'client retries')
+    const delays = times.slice(1).map((time, i) => time - (times[i] ?? 0))
+    for (const [i, expected] of [
+      0, 100, 200, 400, 800, 1_000, 1_000,
+    ].entries()) {
+      const delay = delays[i] ?? NaN
+      assert(
+        delay >= expected - 5 && delay < expected + 80,
+        `Delays: ${delays.map(Math.round).join(', ')}`
+      )
+    }
+  })
+
+  void it('should get through in time if FreeSwitch turns us away at first', async (t) => {
+    const reserved = await FakeFreeSwitch.start()
+    const port = reserved.port
+    await reserved.stop()
+    const client = new FreeSwitchClient({
+      port,
+      logger: pino({ level: 'silent' }),
+    })
+    t.after(() => {
+      client.end()
+    })
+    /* Nothing listens for a while, then two logins are refused. */
+    const pending = client.bgapi('status', 2_000)
+    await sleep(1_000)
+    const fake = await FakeFreeSwitch.start(
+      {
+        onConnection: ({ rank, socket }) => {
+          if (rank > 2) return false
+          socket.end()
+          return true
+        },
+      },
+      port
+    )
+    t.after(() => fake.stop())
+    const res = await pending
+    assert(!(res instanceof Error), 'Command should succeed')
+    assert.strictEqual(fake.accepted, 3)
+  })
+
   void it('should wait after a connection which was closed at once', async (t) => {
     const { fake } = await startBoth(t, {
       onConnection: ({ socket }) => {
@@ -77,8 +134,8 @@ void describe('61-reconnect-delay.spec', { timeout: 30_000 }, () => {
       },
       { logger }
     )
-    await until(() => delays.length === 4, 'client retries')
-    assert.deepEqual(delays, [240, 288, 345, 414])
+    await until(() => delays.length === 5, 'client retries')
+    assert.deepEqual(delays, [200, 240, 288, 345, 414])
   })
 
   void it('should reconnect at once after a connection which lasted', async (t) => {
