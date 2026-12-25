@@ -10,6 +10,11 @@ export class FreeSwitchEventEmitter<
   private __on: { [eventName in keyof T]?: Set<T[eventName]> }
   private __once: { [eventName in keyof T]?: Set<T[eventName]> }
 
+  /** What to do with each pending `onceAsync` if its event will never come */
+  private readonly __pending = new Set<(reason: Error) => void>()
+  /** Why there will be no more events */
+  private __ended: Error | undefined
+
   /**
    * Constructs a new event emitter.
    * ```ts
@@ -87,14 +92,46 @@ export class FreeSwitchEventEmitter<
 
   /**
    * Returns a Promise that is resolved the next time the named event is emitted.
+   *
+   * The Promise is rejected if the emitter ends before that. For the emitters of
+   * a `FreeSwitchClient` this happens with `end()`, and the reason is a
+   * `FreeSwitchApplicationEndedError`.
    */
-  async onceAsync<K extends keyof T>(event: K): Promise<Parameters<T[K]>> {
+  onceAsync<K extends keyof T>(event: K): Promise<Parameters<T[K]>> {
     // FIXME `as T[K]` might not be needed but I do not know how to address the problem it works around.
     const resolver = (resolve: (_: Parameters<T[K]>) => void): T[K] =>
       ((...args: Parameters<T[K]>): void => {
         resolve(args)
       }) as T[K]
-    return await new Promise((resolve) => this.once(event, resolver(resolve)))
+    const promise = new Promise<Parameters<T[K]>>((resolve, reject) => {
+      if (this.__ended != null) {
+        reject(this.__ended)
+        return
+      }
+      this.__pending.add(reject)
+      this.once(
+        event,
+        resolver((args) => {
+          this.__pending.delete(reject)
+          resolve(args)
+        })
+      )
+    })
+    /* Whoever awaits the Promise gets the error. But if nobody does any more,
+     * it must not end the process as an unhandled rejection. */
+    promise.catch(() => true)
+    return promise
+  }
+
+  /**
+   * (internal) There will be no more events: do not let anybody wait for one.
+   */
+  __endPending(reason: Error): void {
+    this.__ended = reason
+    this.__pending.forEach((reject) => {
+      reject(reason)
+    })
+    this.__pending.clear()
   }
 
   /**
@@ -134,15 +171,16 @@ export class FreeSwitchEventEmitter<
 
 /**
  * Returns a Promise that is resolved the next time the named event is emitted on the emitter.
+ * See `onceAsync`.
  */
-export const once = async <
+export const once = <
   E extends string,
   T extends Record<string, (...args: any[]) => void>,
   K extends keyof T,
 >(
   emitter: FreeSwitchEventEmitter<E, T>,
   event: K
-): Promise<Parameters<T[K]>> => await emitter.onceAsync(event)
+): Promise<Parameters<T[K]>> => emitter.onceAsync(event)
 
 /**
  * Type for event handlers for AbortSignalEventEmitter

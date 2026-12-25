@@ -762,6 +762,11 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
     this.custom.removeAllListeners()
     this.logs.removeAllListeners()
 
+    const ended = new FreeSwitchApplicationEndedError()
+    this.__endPending(ended)
+    this.custom.__endPending(ended)
+    this.logs.__endPending(ended)
+
     this.backgroundJobMap.forEach((resolve) =>
       resolve(new FreeSwitchApplicationEndedError())
     )
