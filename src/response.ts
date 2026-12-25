@@ -59,7 +59,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    */
   async bgapi(
     command: string,
-    timeout: number
+    timeout: number,
+    options?: CommandOptions
   ): Promise<
     | FreeSwitchEventData
     | FreeSwitchAbortError
@@ -76,7 +77,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       `bgapi ${command}`,
       { 'job-uuid': jobUUID },
       undefined,
-      timeout
+      timeout,
+      options
     )
     this.logger.trace({ q }, 'bgapi: sent')
     if (q instanceof Error) {
@@ -128,9 +130,13 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    *
    * This method is not expected to throw / return a rejected Promise.
    */
-  async log(level: number, timeout: number): SendResult {
+  async log(
+    level: number,
+    timeout: number,
+    options?: CommandOptions
+  ): SendResult {
     const command = level != null ? `log ${level}` : 'log'
-    const res = await this.send(command, {}, undefined, timeout)
+    const res = await this.send(command, {}, undefined, timeout, options)
     if (!(res instanceof Error)) {
       this.logCommand = command
     }
@@ -142,8 +148,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    *
    * This method is not expected to throw / return a rejected Promise.
    */
-  async nolog(timeout: number): SendResult {
-    const res = await this.send('nolog', {}, undefined, timeout)
+  async nolog(timeout: number, options?: CommandOptions): SendResult {
+    const res = await this.send('nolog', {}, undefined, timeout, options)
     if (!(res instanceof Error)) {
       this.logCommand = undefined
     }
@@ -158,13 +164,15 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
   async sendevent(
     eventName: EventName,
     args: ValueMap,
-    timeout: number
+    timeout: number,
+    options?: CommandOptions
   ): SendResult {
     return await this.send(
       `sendevent ${eventName}`,
       { 'Event-Name': eventName, ...args },
       undefined,
-      timeout
+      timeout,
+      options
     )
   }
 
@@ -178,13 +186,15 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
     args: ValueMap,
     contentType: string,
     content: Buffer,
-    timeout: number
+    timeout: number,
+    options?: CommandOptions
   ): SendResult {
     return await this.send(
       `sendevent ${eventName}`,
       { 'Event-Name': eventName, ...args },
       { contentType, content },
-      timeout
+      timeout,
+      options
     )
   }
 
@@ -207,18 +217,20 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       loops?: number
       'hold-bleg'?: boolean
     },
-    timeout: number
+    timeout: number,
+    options?: CommandOptions
   ): SendResult {
-    const options = {
+    const args = {
       ...headers,
       'execute-app-name': appName,
     }
     return await this.sendmsg_uuid(
       uuid,
       'execute',
-      options,
+      args,
       appArg.length === 0 ? undefined : Buffer.from(appArg),
-      timeout
+      timeout,
+      options
     )
   }
 
@@ -236,7 +248,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
     uuid: string,
     appName: string,
     appArg = '',
-    timeout: number
+    timeout: number,
+    options?: CommandOptions
   ): Promise<
     | FreeSwitchEventData
     | FreeSwitchNoReplyError
@@ -255,7 +268,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       {
         'event-uuid': eventUUID,
       },
-      timeout
+      timeout,
+      options
     )
     if (q instanceof Error) {
       signal.emit('abort', undefined)
@@ -272,12 +286,20 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
   async hangup_uuid(
     uuid: string,
     hangupCause = 'NORMAL_UNSPECIFIED',
-    timeout: number
+    timeout: number,
+    options?: CommandOptions
   ): SendResult {
-    const options = {
+    const args = {
       'hangup-cause': hangupCause,
     }
-    return await this.sendmsg_uuid(uuid, 'hangup', options, undefined, timeout)
+    return await this.sendmsg_uuid(
+      uuid,
+      'hangup',
+      args,
+      undefined,
+      timeout,
+      options
+    )
   }
 
   /**
@@ -301,14 +323,22 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
        */
       flags?: 'native'
     },
-    timeout: number
+    timeout: number,
+    options?: CommandOptions
   ): SendResult {
-    const options = {
+    const unicastArgs = {
       ...args,
       'local-port': args['local-port'].toString(10),
       'remote-port': args['remote-port'].toString(10),
     } as const
-    return await this.sendmsg_uuid(uuid, 'unicast', options, undefined, timeout)
+    return await this.sendmsg_uuid(
+      uuid,
+      'unicast',
+      unicastArgs,
+      undefined,
+      timeout,
+      options
+    )
   }
 
   // nomedia_uuid
@@ -754,13 +784,13 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
   /** Queued commands waiting to be sent to FreeSwitch */
   private readonly queue = new Queue<CommandRequest>()
 
-  /** Commands which timed out since we last went over the entire queue */
+  /** Commands to be dropped since we last went over the entire queue */
   private expiredCommands = 0
 
   /**
-   * A command timed out: it must not stay in the queue.
+   * A command timed out, and must be dropped: it must not stay in the queue.
    * Going over the queue takes time if it is a long one. Only do so once the
-   * commands which timed out might be the larger part of it.
+   * commands to be dropped might be the larger part of it.
    */
   private expire(request: CommandRequest) {
     request.expired = true
@@ -854,7 +884,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
           contentType: string
           content: Buffer
         },
-    timeout: number
+    timeout: number,
+    options?: CommandOptions
   ): Promise<
     | FreeSwitchEventData
     | FreeSwitchAbortError
@@ -883,7 +914,9 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       this.queue.enqueue(request)
       this.sendNextCommand()
       const timer = setTimeout(() => {
-        this.expire(request)
+        if (options?.dropOnTimeout === true) {
+          this.expire(request)
+        }
         resolve(new FreeSwitchTimeoutError(timeout, 'sendNextCommand'))
       }, timeout)
     })
@@ -958,7 +991,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
     command: string,
     args: ValueMap,
     body: Buffer | undefined,
-    timeout: number
+    timeout: number,
+    options?: CommandOptions
   ): SendResult {
     const headers = { ...args, 'call-command': command }
     // alternatively, `uuid` might be specified as header `session-id`
@@ -967,7 +1001,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       executeText,
       headers,
       body == null ? undefined : { contentType: 'text/plain', content: body },
-      timeout
+      timeout,
+      options
     )
   }
 
@@ -1087,6 +1122,28 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       const canceler = handler(successHandler)
     })
   }
+}
+
+/**
+ * Options of a single command.
+ */
+export type CommandOptions = {
+  /**
+   * What to do with the command if FreeSwitch did not reply to it before
+   * `timeout`, typically because it could not be reached.
+   *
+   * By default the command is kept, and sent once FreeSwitch is back, however
+   * late; this is what you want in order to hang up a call.
+   *
+   * If `true` the command is dropped at that point: it is no longer sent, nor
+   * sent again if it already was. This is what you want for a command which only
+   * makes sense now, such as `originate`.
+   *
+   * A command which is already on its way to FreeSwitch cannot be called back.
+   * There is at most one at any time, since each command waits for the reply to
+   * the previous one.
+   */
+  dropOnTimeout?: boolean
 }
 
 /**
@@ -1330,7 +1387,7 @@ type CommandRequest = {
   queued: number
   /** The command was created for the current connection, see `loginQueue` */
   login?: true
-  /** The command timed out: do not send it (again), nobody awaits the result. */
+  /** The command timed out with `dropOnTimeout`: do not send it (again). */
   expired?: true
   resolve: (
     result:
