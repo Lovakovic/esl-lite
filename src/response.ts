@@ -1065,6 +1065,9 @@ const buildCommand = (
     .split(/\r\n?|\n/)
     /* FreeSwitch would wait for content we do not have, and never reply. */
     .filter((line) => !/^content-length\s*:/i.test(line))
+    /* It would take what follows a blank line for another command, and send
+     * two replies. */
+    .filter((line) => line !== '')
   if (body != null) {
     lines.push(`Content-Type: ${body.contentType}`)
     lines.push(`Content-Length: ${body.content.length.toFixed(0)}`)
