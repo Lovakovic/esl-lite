@@ -7,7 +7,8 @@
  * waits forever: it never tries again, and all commands time out. The same
  * goes for a disconnect notice, if the connection is not closed afterwards.
  *
- * Fix: drop the connection, as we do when a reply is overdue.
+ * Fix: drop the connection after 5 minutes. This must not be too short: a server
+ * which needs more time than that each time would never see a login.
  */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -39,6 +40,32 @@ void describe('60-silent-server.spec', { timeout: 30_000 }, () => {
       `10 minutes later: ${fake.accepted} connection(s), no command sent`
     )
     assert.strictEqual(fake.accepted, 2)
+  })
+
+  void it('should let the server take its time', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { fake, client } = await startBoth(
+      t,
+      {
+        onConnection: () => true,
+        onCommand: ({ line }) => line.startsWith('auth'),
+      },
+      silent
+    )
+    const pending = client.bgapi('status', 1_200_000)
+    await until(() => fake.accepted === 1, 'client connects')
+    await advance(t, 4 * 60)
+    assert.strictEqual(fake.accepted, 1, 'Still the same connection')
+    fake.latest?.askPassword()
+    await until(() => fake.latest?.lines.length === 1, 'password is received')
+    await advance(t, 4 * 60)
+    assert.strictEqual(fake.accepted, 1, 'Still the same connection')
+    fake.latest?.answer({
+      line: fake.latest.lines[0] ?? '',
+      headers: new Map(),
+      body: Buffer.alloc(0),
+    })
+    assert(!((await pending) instanceof Error), 'Command should succeed')
   })
 
   void it('should try again if the server does not close after its notice', async (t) => {

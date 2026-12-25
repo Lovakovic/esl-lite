@@ -17,9 +17,10 @@ import { ulid } from 'ulidx'
 /**
  * How long to wait for `auth/request`, for the reply to `auth`, and for the end
  * of the connection after a disconnect notice. There are no events before the
- * login, nor after the notice: nothing gets lost if we start again.
+ * login, nor after the notice: nothing gets lost if we start again. But if
+ * FreeSwitch is only slow, starting again too soon means never to get there.
  */
-const HANDSHAKE_TIMEOUT_MS = 30_000
+const HANDSHAKE_TIMEOUT_MS = 300_000
 
 /** `setTimeout` cannot wait longer than this. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1
