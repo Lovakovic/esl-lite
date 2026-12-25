@@ -17,6 +17,18 @@ import { ulid } from 'ulidx'
  */
 const END_FORCE_CLOSE_MS = 2_000
 
+/**
+ * How long a connection might be idle before we check that the remote end is
+ * still there. The default is two hours on most systems. Node.js then sends
+ * ten probes, one per second, before it gives up.
+ *
+ * Do not make this too short. If the network fails for a while the events are
+ * only late, since the remote end keeps trying to send them; but they are lost
+ * if we give up in the meantime, which is what happens if the ten probes fall
+ * into that period.
+ */
+const KEEPALIVE_DELAY_MS = 300_000
+
 /** How long to wait (at first) before connecting again */
 const MIN_RETRY_TIMEOUT = 200
 
@@ -115,7 +127,7 @@ export class FreeSwitchSocket {
           const success = await Promise.race([connected, ended])
           if (success) {
             this.logger.info({ attempt, retry }, 'Connected')
-            socket.setKeepAlive(true)
+            socket.setKeepAlive(true, KEEPALIVE_DELAY_MS)
             socket.setNoDelay(true)
             connectedAt = performance.now()
             yield socket
