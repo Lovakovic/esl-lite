@@ -156,16 +156,12 @@ void describe('62-password-log.spec', { timeout: 20_000 }, () => {
 
   void it('should not log the password when it could not be sent', async (t) => {
     /* The network does not keep up: the login is held back. */
-    const { write } = Socket.prototype
-    t.mock.method(Socket.prototype, 'write', function (
-      this: Socket,
-      data: Buffer | string,
-      ...args: never[]
-    ) {
-      return data.toString().startsWith('auth')
-        ? false
-        : write.call(this, data, ...args)
-    } as Socket['write'])
+    type Write = (this: Socket, data: Buffer | string) => boolean
+    const write: Write = Reflect.get(Socket.prototype, 'write')
+    const writeButAuth: Write = function (data) {
+      return data.toString().startsWith('auth') ? false : write.call(this, data)
+    }
+    t.mock.method(Socket.prototype, 'write', writeButAuth)
     const { fake, logged, assertNoPassword } = await start(t, {})
     await until(() => fake.latest != null, 'client connects')
     setTimeout(() => fake.latest?.socket.destroy(), 100)
