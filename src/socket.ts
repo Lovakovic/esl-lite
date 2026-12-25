@@ -29,6 +29,13 @@ const END_FORCE_CLOSE_MS = 2_000
  */
 const KEEPALIVE_DELAY_MS = 300_000
 
+/**
+ * How long an attempt to connect might take. The system would try for about two
+ * minutes, but waits longer and longer in between: we would notice too late
+ * that the remote end is back.
+ */
+const CONNECT_TIMEOUT_MS = 10_000
+
 /** How long to wait (at first) before connecting again */
 const MIN_RETRY_TIMEOUT = 200
 
@@ -124,7 +131,12 @@ export class FreeSwitchSocket {
           this.ee.once('end', endHandler)
 
           socket.connect(this.options)
-          const success = await Promise.race([connected, ended])
+          const connectTimer = setTimeout(() => {
+            socket.destroy(new Error('Connection timeout'))
+          }, CONNECT_TIMEOUT_MS)
+          const success = await Promise.race([connected, ended]).finally(() => {
+            clearTimeout(connectTimer)
+          })
           if (success) {
             this.logger.info({ attempt, retry }, 'Connected')
             socket.setKeepAlive(true, KEEPALIVE_DELAY_MS)
