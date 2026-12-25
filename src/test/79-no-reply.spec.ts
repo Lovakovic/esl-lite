@@ -9,9 +9,14 @@
  * See also https://github.com/shimaore/esl-lite/issues/3 (Queue stuck after a
  * while).
  *
- * Fix: FreeSwitch replies right away and in order. If a reply is overdue by
- * far, drop the connection and start a new one. The command which got no reply
- * fails; it is not sent again, since it might have been executed.
+ * Fix: drop the connection if there is no reply within `replyTimeout`, and
+ * start a new one. The command which got no reply fails; it is not sent again,
+ * since it might have been executed.
+ *
+ * This loses the events which were on their way, though, if the reply was only
+ * late: FreeSwitch is stalled, or the network is down. By default the limit is
+ * longer than what the system itself allows for a network failure, so that we
+ * never give up on a connection which might recover.
  *
  * These tests use mocked timers: 10 minutes last less than a second.
  */
@@ -30,6 +35,7 @@ import {
 } from './fake-freeswitch.js'
 
 const MINUTE = 60_000
+const logger = pino({ level: 'silent' })
 
 /** Start with a command which is lost; the ones after that should succeed. */
 const recover = async (
@@ -41,7 +47,7 @@ const recover = async (
   const { fake, client } = await startBoth(
     t,
     { onCommand },
-    { logger: pino({ level: 'silent' }) }
+    { logger, replyTimeout: 30_000 }
   )
   const first = client.bgapi(lost, 5_000)
   await until(
@@ -69,7 +75,60 @@ const recover = async (
   )
 }
 
+/** By default: a command whose reply is held back, on a sound connection */
+const holdReply = async (t: TestContext, options = {}) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { fake, client } = await startBoth(
+    t,
+    { onCommand: ({ line }) => line === 'sendmsg first' },
+    { logger, ...options }
+  )
+  const seen: (string | undefined)[] = []
+  client.on('CHANNEL_CREATE', ({ body }) => seen.push(body.uniqueID))
+  const first = client.hangup_uuid('first', undefined, 200 * MINUTE)
+  const second = client.hangup_uuid('second', undefined, 200 * MINUTE)
+  await until(
+    () => fake.latest?.lines.at(-1) === 'sendmsg first',
+    'command is sent'
+  )
+  return { fake, client, seen, first, second }
+}
+
 void describe('79-no-reply.spec', { timeout: 30_000 }, () => {
+  void it('should not lose anything if FreeSwitch is away for 19 minutes', async (t) => {
+    const { fake, seen, first, second } = await holdReply(t)
+    await advance(t, 19 * 60)
+    assert.strictEqual(fake.accepted, 1)
+    /* What was held back comes at once: first the events, then the reply */
+    for (const uuid of ['a', 'b', 'c']) {
+      fake.latest?.event('CHANNEL_CREATE', { 'Unique-ID': uuid })
+    }
+    fake.latest?.reply('+OK first')
+    const res = await first
+    assert(!(res instanceof Error), 'Command should succeed')
+    assert.strictEqual(res.headers.replyText, '+OK first')
+    assert(!((await second) instanceof Error), 'Command should succeed')
+    assert.deepEqual(seen, ['a', 'b', 'c'])
+    assert.strictEqual(fake.accepted, 1)
+  })
+
+  void it('should give up on a reply after 20 minutes', async (t) => {
+    const { fake, first, second } = await holdReply(t)
+    assert(await advance(t, 21 * 60, () => fake.accepted === 2))
+    assert((await first) instanceof FreeSwitchTimeoutError)
+    assert(!((await second) instanceof Error), 'Command should succeed')
+  })
+
+  for (const replyTimeout of [0, Infinity]) {
+    void it(`should wait forever with replyTimeout: ${replyTimeout}`, async (t) => {
+      const { fake, first } = await holdReply(t, { replyTimeout })
+      await advance(t, 180 * 60)
+      fake.latest?.reply('+OK first')
+      assert(!((await first) instanceof Error), 'Command should succeed')
+      assert.strictEqual(fake.accepted, 1)
+    })
+  }
+
   void it('should recover when a command gets no reply', async (t) => {
     await recover(t, ({ line }) => line === 'bgapi lost')
   })
@@ -113,7 +172,7 @@ void describe('79-no-reply.spec', { timeout: 30_000 }, () => {
           return true
         },
       },
-      { logger: pino({ level: 'silent' }) }
+      { logger, replyTimeout: 30_000 }
     )
     const results: Record<string, unknown> = {}
     const run = async (command: string) => {
@@ -133,9 +192,13 @@ void describe('79-no-reply.spec', { timeout: 30_000 }, () => {
 
   void it('should not drop a connection which is only slow', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
-    const { fake, client } = await startBoth(t, {
-      onCommand: ({ line }) => line.startsWith('sendmsg'),
-    })
+    const { fake, client } = await startBoth(
+      t,
+      {
+        onCommand: ({ line }) => line.startsWith('sendmsg'),
+      },
+      { logger, replyTimeout: 30_000 }
+    )
     for (let i = 0; i < 5; i++) {
       let replied = false
       const res = client.hangup_uuid('1234', undefined, MINUTE).finally(() => {

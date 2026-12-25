@@ -15,13 +15,14 @@ import { type Logger } from 'pino'
 import { ulid } from 'ulidx'
 
 /**
- * How long to wait for the reply to a command, at least, before the connection
- * is considered to be broken. FreeSwitch replies right away to all the commands
- * we send, even if they take time to complete (`api` is the only one which does
- * not, but we use `bgapi`); this only needs to be longer than the time it might
- * be stalled for.
+ * How long to wait for `auth/request`, for the reply to `auth`, and for the end
+ * of the connection after a disconnect notice. There are no events before the
+ * login, nor after the notice: nothing gets lost if we start again.
  */
-const REPLY_OVERDUE_MS = 30_000
+const HANDSHAKE_TIMEOUT_MS = 30_000
+
+/** `setTimeout` cannot wait longer than this. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
 
 export class EslLite {
   public readonly ref = ulid()
@@ -29,13 +30,21 @@ export class EslLite {
   /**
    * Create a new client that will attempt to connect to a FreeSWITCH Event Socket.
    */
-  constructor(options: { host: string; port: number; logger: Logger }) {
+  constructor(options: {
+    host: string
+    port: number
+    logger: Logger
+    replyTimeout?: number
+  }) {
     this.sockets = new FreeSwitchSocket(options)
     this.logger = options.logger.child({ module: 'EslLite', ref: this.ref })
+    this.replyTimeout = options.replyTimeout ?? 0
   }
 
   private readonly sockets: FreeSwitchSocket
   private readonly logger: Logger
+  /** 0: wait forever */
+  private readonly replyTimeout: number
 
   private ee = new FreeSwitchEventEmitter<
     'write',
@@ -90,24 +99,26 @@ export class EslLite {
          * This is done in two steps, so that a reply which is already there
          * gets processed first if our own process was stalled. */
         let overdue: NodeJS.Timeout | undefined
+        let delay = HANDSHAKE_TIMEOUT_MS
         let gaveUp = false
         /* Is it a command which is waiting? Otherwise FreeSwitch owes us its
          * `auth/request`, or the end of the connection. */
         let commandSent = false
         const awaitReply = (steps = 2) => {
           clearTimeout(overdue)
+          if (!(delay > 0 && delay / 2 <= MAX_TIMEOUT_MS)) return
           overdue = setTimeout(() => {
             if (steps > 1) {
               awaitReply(steps - 1)
               return
             }
             this.logger.error(
-              { delay: REPLY_OVERDUE_MS },
+              { delay },
               'No reply from FreeSwitch, dropping the connection'
             )
             gaveUp = true
             socket.destroy()
-          }, REPLY_OVERDUE_MS / 2)
+          }, delay / 2)
         }
 
         const writer = (request: WriteRequest) => {
@@ -142,10 +153,14 @@ export class EslLite {
                   ev.event === 'freeswitch_command_reply')
               ) {
                 clearTimeout(overdue)
+                /* This was the reply to `auth`, or we are further along: from
+                 * now on we might receive events, and might lose some. */
+                delay = this.replyTimeout
               }
               if (ev instanceof FreeSwitchDisconnectNotice) {
                 /* The end of the connection comes next */
                 commandSent = false
+                delay = HANDSHAKE_TIMEOUT_MS
                 awaitReply()
               }
               yield ev
@@ -183,7 +198,7 @@ export class EslLite {
         }
         socket.end()
         if (gaveUp && commandSent) {
-          yield new FreeSwitchReplyOverdueError(REPLY_OVERDUE_MS)
+          yield new FreeSwitchReplyOverdueError(delay)
         }
       }
 

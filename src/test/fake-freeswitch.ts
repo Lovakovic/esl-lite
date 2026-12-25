@@ -17,7 +17,6 @@
  */
 import { createServer, type AddressInfo, type Server, Socket } from 'node:net'
 import { type TestContext } from 'node:test'
-import { type Logger } from 'pino'
 import { ulid } from 'ulidx'
 import { FreeSwitchClient } from '../esl-lite.js'
 import { dummyLogger } from './utils.js'
@@ -292,7 +291,7 @@ export class FakeFreeSwitch {
 export const startBoth = async (
   t: TestContext,
   options: FakeOptions = {},
-  clientOptions: { password?: string; logger?: Logger } = {}
+  clientOptions: Partial<ConstructorParameters<typeof FreeSwitchClient>[0]> = {}
 ) => {
   const fake = await FakeFreeSwitch.start(options)
   const client = new FreeSwitchClient({
@@ -303,6 +302,11 @@ export const startBoth = async (
   t.after(async () => {
     client.end()
     await fake.stop()
+    /* Let the client notice: with mocked timers, `clearTimeout` would remove a
+     * timer of the next test. */
+    for (let i = 0; i < 20; i++) {
+      await new Promise((resolve) => setImmediate(resolve))
+    }
   })
   return { fake, client }
 }
