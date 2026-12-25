@@ -506,15 +506,18 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
         return
       }
 
+      /* The login contains the password: never log its content, in any form. */
+      const logged = request.login === true ? { login: true } : { request }
+
       /* Send command out async */
       const resolve = (outcome: undefined | FreeSwitchWriteError): void => {
         if (outcome instanceof Error) {
           /* Will re-send */
-          this.logger.warn({ err: outcome, request }, 'lite.write failed')
+          this.logger.warn({ err: outcome, ...logged }, 'lite.write failed')
           return
         }
         /* The command will be resolved once `freeswitch_command_reply` is received. */
-        this.logger.debug({ outcome, request }, 'lite.write completed')
+        this.logger.debug({ outcome, ...logged }, 'lite.write completed')
         return
       }
       queue.dequeue()
