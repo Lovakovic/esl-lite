@@ -437,16 +437,20 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       /* A command is already pending; the next one will be sent when we receive its reply */
       if (currentCommand != null) {
         this.logger.trace(
-          { size: this.queue.size },
+          { size: this.queue.size, login: this.loginQueue.size },
           'sendNextCommand: current command pending'
         )
         return
       }
 
       /* assert.strictEqual(currentCommand, undefined) */
-      this.logger.trace({ size: this.queue.size }, 'sendNextCommand')
+      this.logger.trace(
+        { size: this.queue.size, login: this.loginQueue.size },
+        'sendNextCommand'
+      )
 
-      const request = this.queue.peek()
+      const queue = this.loginQueue.size > 0 ? this.loginQueue : this.queue
+      const request = queue.peek()
 
       /* No pending request */
       if (request == null) {
@@ -464,7 +468,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
         this.logger.debug({ outcome, request }, 'lite.write completed')
         return
       }
-      this.queue.dequeue()
+      queue.dequeue()
       currentCommand = request
       this.lite.write({ buf: request.buf, resolve })
     }
@@ -523,22 +527,20 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
           case 'freeswitch_auth_request': {
             this.stats.authRequest++
 
-            const requeue: CommandRequest[] = []
-            if (currentCommand != null) {
-              requeue.push(currentCommand)
-            }
-            if (this.queue.size > 0) {
-              for (const item of this.queue) {
-                requeue.push(item)
-              }
-            }
+            /* Whatever is left of the login on the previous connection is void. */
+            this.loginQueue.clear()
 
-            /* Rebuild the queue from scratch */
-            this.queue.clear()
+            /* The command in progress on the previous connection goes first. */
+            if (currentCommand != null && currentCommand.login !== true) {
+              const requeue = [currentCommand, ...this.queue]
+              this.queue.clear()
+              requeue.forEach((item) => this.queue.enqueue(item))
+            }
             currentCommand = undefined
 
             /* Authenticate */
-            this.queue.enqueue({
+            this.loginQueue.enqueue({
+              login: true,
               queued: performance.now(),
               buf: Buffer.from(`auth ${this.password}\n\n`),
               resolve: (res) => {
@@ -558,9 +560,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
               this.event_json_custom(subclass)
             })
 
-            /* Finally, re-queue any pending commands */
-            requeue.forEach((item) => this.queue.enqueue(item))
-
+            /* The pending commands follow. */
             break
           }
 
@@ -676,10 +676,19 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       }
     }
     this.queue.clear()
+    this.loginQueue.clear()
   }
 
   /** Queued commands waiting to be sent to FreeSwitch */
   private readonly queue = new Queue<CommandRequest>()
+
+  /**
+   * `auth` and `event json` commands waiting to be sent to FreeSwitch, ahead
+   * of any other command.
+   * They only make sense for the current connection, and are never re-queued:
+   * the next connection starts with its own.
+   */
+  private readonly loginQueue = new Queue<CommandRequest>()
 
   /** Resolvers waiting for their matching CHANNEL_EXECUTE_COMPLETE */
   private readonly executeCompleteMap = new Map<
@@ -873,7 +882,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    * Request that the server adds the events to its filter, and provide them in JSON format.
    */
   private event_json(event: EventName): void {
-    this.queue.enqueue({
+    this.loginQueue.enqueue({
+      login: true,
       queued: performance.now(),
       buf: Buffer.from(`event json ${event}\n\n`),
       resolve: () => true,
@@ -886,7 +896,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    */
   private event_json_custom(subclass: string): void {
     /* Notice the extra space at the end, required due to a bug in mod_esl */
-    this.queue.enqueue({
+    this.loginQueue.enqueue({
+      login: true,
       queued: performance.now(),
       buf: Buffer.from(`event json CUSTOM ${subclass} \n\n`),
       resolve: () => true,
@@ -1213,6 +1224,8 @@ type CommandRequest = {
   buf: Buffer
   /** performance.now() time of enqueuing */
   queued: number
+  /** The command was created for the current connection, see `loginQueue` */
+  login?: true
   resolve: (
     result:
       | FreeSwitchParserData
