@@ -1,6 +1,8 @@
 /* One outage of a real FreeSwitch, with one build of the client.
  *   node check/outage.mjs <esl-lite.mjs> <case> <mode> <port>
  * case: restart | kill | stop<s> (SIGSTOP) | cut<s> (packets dropped)
+ *       dark<s>   killed and started again at once, but out of reach for a while
+ *       vanish<s> the same, except that nothing tells the client: power loss
  * mode: busy  (a command each second, during the outage too)
  *       quiet (the client only listens during the outage)
  * Needs root (iptables), and FREESWITCH, the binary.
@@ -126,6 +128,15 @@ if (kindOf === 'stop') {
   rule('-A')
   await sleep(seconds * 1000)
   rule('-D')
+} else if (kindOf === 'dark' || kindOf === 'vanish') {
+  if (kindOf === 'vanish') rule('-A')
+  fs.signal('SIGKILL')
+  await fs.exited
+  await sleep(100)
+  if (kindOf === 'dark') rule('-A')
+  fs.start()
+  await sleep(seconds * 1000)
+  rule('-D')
 } else {
   fs.signal(kindOf === 'kill' ? 'SIGKILL' : 'SIGTERM')
   await fs.exited
@@ -135,7 +146,7 @@ if (kindOf === 'stop') {
 const over = Date.now()
 /* Until the client is well again */
 let first
-while (Date.now() < over + 150_000) {
+while (Date.now() < over + (kindOf === 'vanish' ? 400_000 : 150_000)) {
   for (const { at } of received.values()) if (at > over + 5 && !(first < at)) first = at
   if (first) break
   await sleep(20)
@@ -177,7 +188,7 @@ console.log(
     case: what, mode,
     sent: [...truth.values()].filter((t) => t.at >= began - 5000).length,
     lost: lostCount, lostTypes: lost, lastLostAfter: lastLost, twice,
-    flowAfter: first ? first - over : null,
+    broken: observer.broken, flowAfter: first ? first - over : null,
     outage: over - began,
     notAgain: [...wanted].filter((w) => !again.has(w)), notSeen: [...wanted].filter((w) => !tail.has(w)), lostLate,
     logins: Number(client.stats.authRequest), errors, tally,

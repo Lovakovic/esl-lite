@@ -65,7 +65,11 @@ export class Observer {
         buf = buf.subarray(end + 2 + length)
         if (head.includes('auth/request')) s.write('auth ClueCon\n\nevent json ALL\n\n')
         else if (head.includes('+OK event listener')) this.ready = true
-        else if (head.includes('text/event-json')) this.onEvent(JSON.parse(body.toString()))
+        else if (head.includes('text/event-json')) {
+          let event
+          try { event = JSON.parse(body.toString()) } catch { this.broken = `${head} | ${body}`; continue }
+          this.onEvent(event)
+        }
       }
     })
   }

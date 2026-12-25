@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const [before, after, out, times = '5', parallel = '12', filter = '', first = '8300'] = process.argv.slice(2)
 const jobs = []
 for (let i = 0; i < Number(times); i++)
-  for (const c of ['stop90', 'cut90', 'stop40', 'cut40', 'cut15', 'stop15', 'restart', 'kill'])
+  for (const c of ['stop90', 'cut90', 'stop40', 'cut40', 'cut15', 'stop15', 'restart', 'kill', ...(process.env.CASES?.split(',') ?? [])])
     for (const mode of ['busy', 'quiet'])
       for (const b of [['before', before], ['after', after]])
         if (`${c} ${mode}`.includes(filter)) jobs.push([...b, c, mode])
