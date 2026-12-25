@@ -103,8 +103,10 @@ export class EslLite {
         let overdue: NodeJS.Timeout | undefined
         let delay = HANDSHAKE_TIMEOUT_MS
         let gaveUp = false
+        /* FreeSwitch said that it is about to close the connection. */
+        let closing = false
         /* Is it a command which is waiting? Otherwise FreeSwitch owes us its
-         * `auth/request`, or the end of the connection. */
+         * `auth/request`. */
         let commandSent = false
         const awaitReply = (steps = 2) => {
           clearTimeout(overdue)
@@ -125,7 +127,9 @@ export class EslLite {
 
         const writer = (request: WriteRequest) => {
           commandSent = true
-          awaitReply()
+          /* If FreeSwitch is closing the connection we wait for that, not for a
+           * reply: the command is sent again on the next connection. */
+          if (!closing) awaitReply()
           pendingWrites.push(request)
           drain()
         }
@@ -160,9 +164,15 @@ export class EslLite {
                 delay = this.replyTimeout
               }
               if (ev instanceof FreeSwitchDisconnectNotice) {
-                /* The end of the connection comes next */
-                commandSent = false
-                delay = HANDSHAKE_TIMEOUT_MS
+                closing = true
+              }
+              if (closing) {
+                /* The end of the connection comes next, unless FreeSwitch
+                 * still has something to say. */
+                delay =
+                  this.replyTimeout > 0
+                    ? Math.min(this.replyTimeout, HANDSHAKE_TIMEOUT_MS)
+                    : HANDSHAKE_TIMEOUT_MS
                 awaitReply()
               }
               yield ev
@@ -199,7 +209,7 @@ export class EslLite {
           this.logger.error({ err }, 'resolve')
         }
         socket.end()
-        if (gaveUp && commandSent) {
+        if (gaveUp && commandSent && !closing) {
           yield new FreeSwitchReplyOverdueError(delay)
         }
       }
