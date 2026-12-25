@@ -127,7 +127,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    * ```
    *
    * The level is set again upon reconnection: the last one which FreeSwitch
-   * accepted, even if the reply came after `timeout`. Use `nolog` to stop.
+   * accepted, even if the reply came after `timeout`; or the last one sent, if
+   * there was no reply. Use `nolog` to stop.
    *
    * This method is not expected to throw / return a rejected Promise.
    */
@@ -470,7 +471,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    */
   private readonly registeredCustomSubsclasses = new Set<string>()
   /**
-   * Latest `log` command which FreeSwitch carried out, unless `nolog` followed.
+   * Latest `log` command which FreeSwitch carried out (or might have, if there
+   * was no reply), unless `nolog` followed.
    * This is used to re-send it when reconnecting.
    */
   private logCommand: string | undefined
@@ -484,12 +486,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
   ): InternalCommandOptions {
     return {
       ...options,
-      onOutcome: (carriedOut) => {
-        /* If we will never know: do not go back to the level before this one,
-         * but do not start sending `log` either. */
-        if (carriedOut || this.logCommand != null) {
-          this.logCommand = command
-        }
+      onCarriedOut: () => {
+        this.logCommand = command
       },
     }
   }
@@ -502,6 +500,8 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
     this.logger.info({}, 'connect')
 
     let currentCommand: CommandRequest | undefined
+    /* Did it leave, or is it still here because there is no connection? */
+    let currentCommandSent = false
 
     const sendNextCommand = (): void => {
       /* A command is already pending; the next one will be sent when we receive its reply */
@@ -541,15 +541,28 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
           return
         }
         /* The command will be resolved once `freeswitch_command_reply` is received. */
+        if (currentCommand === request) {
+          currentCommandSent = true
+        }
         this.logger.debug({ outcome, ...logged }, 'lite.write completed')
         return
       }
       queue.dequeue()
       currentCommand = request
+      currentCommandSent = false
       this.lite.write({ buf: request.buf, resolve })
     }
 
     this.sendNextCommand = sendNextCommand
+
+    /* There will be no reply, and the command is not sent again: we will never
+     * know whether FreeSwitch carried it out. */
+    const abandonCommand = (): void => {
+      if (currentCommandSent) {
+        currentCommand?.onCarriedOut?.()
+      }
+      currentCommand = undefined
+    }
 
     const processReply = (reply: FreeSwitchParserData): void => {
       if (currentCommand != null) {
@@ -557,7 +570,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
         this.logger.debug({ delay }, 'Command round-trip time')
         const { replyText } = reply.headers
         if (replyText != null && !replyText.startsWith('-')) {
-          currentCommand.onOutcome?.(true)
+          currentCommand.onCarriedOut?.()
         }
         currentCommand.resolve(reply)
         currentCommand = undefined
@@ -600,11 +613,10 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
           if (ev instanceof FreeSwitchReplyOverdueError) {
             /* FreeSwitch might have executed the command, or might still do so
              * if it was only stalled: do not send it a second time. */
-            currentCommand?.onOutcome?.(false)
             currentCommand?.resolve(
               new FreeSwitchTimeoutError(ev.delay, 'reply')
             )
-            currentCommand = undefined
+            abandonCommand()
             continue
           }
           if (ev instanceof FreeSwitchMissingContentTypeError) {
@@ -663,8 +675,9 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
               const requeue = [currentCommand, ...this.queue]
               this.queue.clear()
               requeue.forEach((item) => this.queue.enqueue(item))
+              currentCommand = undefined
             }
-            currentCommand = undefined
+            abandonCommand()
 
             /* Authenticate */
             this.loginQueue.enqueue({
@@ -831,7 +844,6 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    */
   private expire(request: CommandRequest) {
     request.expired = true
-    request.onOutcome?.(false)
     this.expiredCommands++
     if (this.expiredCommands * 2 > this.queue.size) {
       const remaining = [...this.queue].filter((item) => item.expired !== true)
@@ -941,7 +953,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
       | FreeSwitchApplicationEndedError
       | FreeSwitchTimeoutError
     >((resolve) => {
-      const { onOutcome } = (options ?? {}) as InternalCommandOptions
+      const { onCarriedOut } = (options ?? {}) as InternalCommandOptions
       const request: CommandRequest = {
         buf: buildCommand(command, commandHeaders, commandBody),
         resolve: (result) => {
@@ -949,7 +961,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
           resolve(result)
         },
         queued: performance.now(),
-        ...(onOutcome == null ? {} : { onOutcome }),
+        ...(onCarriedOut == null ? {} : { onCarriedOut }),
       }
       this.queue.enqueue(request)
       this.sendNextCommand()
@@ -1192,10 +1204,10 @@ export type CommandOptions = {
 
 type InternalCommandOptions = CommandOptions & {
   /**
-   * Called with `true` once FreeSwitch carried out the command, even if this is
-   * long after `timeout`; or with `false` when we give up on the command.
+   * Called once FreeSwitch carried out the command, even if this is long after
+   * `timeout`. Also called if the command was sent, but there will be no reply.
    */
-  onOutcome?: (carriedOut: boolean) => void
+  onCarriedOut?: () => void
 }
 
 /**
@@ -1442,7 +1454,7 @@ type CommandRequest = {
   /** The command timed out with `dropOnTimeout`: do not send it (again). */
   expired?: true
   /** See `InternalCommandOptions` */
-  onOutcome?: (carriedOut: boolean) => void
+  onCarriedOut?: () => void
   resolve: (
     result:
       | FreeSwitchParserData
