@@ -89,6 +89,9 @@ export class EslLite {
          * gets processed first if our own process was stalled. */
         let overdue: NodeJS.Timeout | undefined
         let gaveUp = false
+        /* Is it a command which is waiting? Otherwise FreeSwitch owes us its
+         * `auth/request`, or the end of the connection. */
+        let commandSent = false
         const awaitReply = (steps = 2) => {
           clearTimeout(overdue)
           overdue = setTimeout(() => {
@@ -106,12 +109,15 @@ export class EslLite {
         }
 
         const writer = (request: WriteRequest) => {
+          commandSent = true
           awaitReply()
           pendingWrites.push(request)
           drain()
         }
 
         this.logger.debug({}, 'connected')
+        /* FreeSwitch speaks first, with `auth/request` */
+        awaitReply()
 
         try {
           for await (const event of FreeSwitchParser(socket, this.logger)) {
@@ -125,6 +131,7 @@ export class EslLite {
                 !(ev instanceof Error) &&
                 ev.event === 'freeswitch_auth_request'
               ) {
+                clearTimeout(overdue)
                 this.ee.on('write', writer)
               }
               if (
@@ -132,6 +139,11 @@ export class EslLite {
                 ev.event === 'freeswitch_command_reply'
               ) {
                 clearTimeout(overdue)
+              }
+              if (ev instanceof FreeSwitchDisconnectNotice) {
+                /* The end of the connection comes next */
+                commandSent = false
+                awaitReply()
               }
               yield ev
               /* Disconnect notice is a graceful close — let the socket drain naturally
@@ -161,7 +173,7 @@ export class EslLite {
           this.logger.error({ err }, 'resolve')
         }
         socket.end()
-        if (gaveUp) {
+        if (gaveUp && commandSent) {
           yield new FreeSwitchReplyOverdueError(REPLY_OVERDUE_MS)
         }
       }
