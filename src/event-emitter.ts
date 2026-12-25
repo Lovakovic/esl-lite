@@ -43,7 +43,10 @@ export class FreeSwitchEventEmitter<
         errors.push(err)
       }
     }
-    _on?.forEach(notify)
+    /* Use a copy: `forEach` also visits what is added in the meantime. */
+    for (const h of [...(_on ?? [])]) {
+      if (_on?.has(h) === true) notify(h)
+    }
     _once?.forEach(notify)
     if (errors.length > 1) {
       throw new AggregateError(errors, 'Several listeners failed')
