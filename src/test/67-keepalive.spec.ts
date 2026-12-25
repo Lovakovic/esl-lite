@@ -14,8 +14,12 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import pino from 'pino'
 
+import { FreeSwitchClient } from '../esl-lite.js'
 import { type FakeFreeSwitch, startBoth } from './fake-freeswitch.js'
+
+const logger = pino({ level: 'silent' })
 
 /** Seconds until the first probe is sent by the client */
 const firstProbe = async (fake: FakeFreeSwitch): Promise<number> => {
@@ -51,17 +55,37 @@ void describe(
     })
 
     void it('should use `keepAliveDelay`', async (t) => {
-      const { fake, client } = await startBoth(
-        t,
-        {},
-        { keepAliveDelay: 300_000 }
-      )
-      assert(!((await client.bgapi('status', 1_000)) instanceof Error))
-      const seconds = await firstProbe(fake)
-      assert(
-        seconds <= 300 && seconds > 290,
-        `First probe in ${seconds} s instead of 300 s`
-      )
+      /* 1 second is accepted as well, but there might not be time to look. */
+      for (const keepAliveDelay of [20_000, 300_000, 32_767_000]) {
+        const { fake, client } = await startBoth(t, {}, { keepAliveDelay })
+        assert(!((await client.bgapi('status', 1_000)) instanceof Error))
+        const expected = keepAliveDelay / 1_000
+        const seconds = await firstProbe(fake)
+        assert(
+          seconds <= expected && seconds > expected - 10,
+          `First probe in ${seconds} s instead of ${expected} s`
+        )
+      }
+    })
+
+    void it('should refuse a delay which the system would ignore', () => {
+      for (const keepAliveDelay of [
+        0,
+        999,
+        32_767_001,
+        2 ** 31,
+        Infinity,
+        -1,
+        -60_000,
+        NaN,
+      ]) {
+        assert.throws(
+          () => new FreeSwitchClient({ logger, keepAliveDelay }),
+          RangeError,
+          `Accepted ${keepAliveDelay}`
+        )
+      }
+      new FreeSwitchClient({ logger, keepAliveDelay: 1_000 }).end()
     })
   }
 )

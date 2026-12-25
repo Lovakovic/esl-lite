@@ -10,6 +10,9 @@ export const defaults = {
   replyTimeout: 0,
 }
 
+/** What the system accepts, in milliseconds: from 1 to 32,767 seconds */
+const KEEPALIVE_DELAY = { min: 1_000, max: 32_767_000 }
+
 /**
  * FreeSwitchClient is the class you use to create a new client.
  * It will automatically reconnect.
@@ -52,15 +55,19 @@ export class FreeSwitchClient extends FreeSwitchResponse {
      *
      * If FreeSwitch vanishes without closing the connection (power loss, a
      * firewall which forgot about the connection), and no command is sent, this
-     * is how we notice. Ten probes are sent, one per second; without any answer
-     * the client reconnects.
+     * is how we notice. A probe is sent after this delay, then one per second;
+     * if there is no answer 10 seconds after the first one, the client
+     * reconnects.
      *
-     * The other side of it: if the network fails for ten seconds just then, the
+     * The other side of it: if the network fails for 10 seconds just then, the
      * connection is dropped, and the events which were on their way are lost.
      * Without this option they would only be late.
      *
+     * From 1,000 to 32,767,000 (about 9 hours), in whole seconds: the rest is
+     * ignored. The constructor throws a `RangeError` for any other value.
+     *
      * The default is the system's: on Linux, the first probe is sent after two
-     * hours, and the last one eleven minutes later.
+     * hours, and we give up eleven minutes later.
      */
     keepAliveDelay?: number
   }) {
@@ -70,6 +77,18 @@ export class FreeSwitchClient extends FreeSwitchResponse {
     const replyTimeout = options?.replyTimeout ?? defaults.replyTimeout
     const logger = options.logger
     const { keepAliveDelay } = options
+    /* The system would use its own delay instead, and not tell. */
+    if (
+      keepAliveDelay !== undefined &&
+      !(
+        keepAliveDelay >= KEEPALIVE_DELAY.min &&
+        keepAliveDelay <= KEEPALIVE_DELAY.max
+      )
+    ) {
+      throw new RangeError(
+        `keepAliveDelay must be between ${KEEPALIVE_DELAY.min} and ${KEEPALIVE_DELAY.max}, not ${keepAliveDelay}`
+      )
+    }
     super(
       new EslLite({ host, port, logger, replyTimeout, keepAliveDelay }),
       password,
