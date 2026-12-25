@@ -3,11 +3,6 @@ Before is c3fd300, after is 2aa4236; FreeSwitch 1.11.5, Node.js v22.24.0.
 ## Outages of a real FreeSwitch
 
 One run (restart quiet after) failed in the observer, and does not count.
-    at JSON.parse (<anonymous>)
-    at Socket.<anonymous> (file:///home/user/esl-lite/check/fs.mjs:68:70)
-    at Socket.emit (node:events:519:28)
-    at addChunk (node:internal/streams/readable:561:12)
-    at readableAddChunkPushByteMo
 cut15 busy before: 5 runs; events sent 1742; lost 0 0 0 0 0; twice 0; flow after ms 11392 11414 11440 11530 11636; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
     bgapi/200s ok run 1: 70; bgapi/20s ok run 1: 5; bgapi/5s Timeout run 1: 55; bgapi/5s ok run 1: 19; hangup/2s Timeout run 1: 25
 cut15 busy after: 5 runs; events sent 1714; lost 0 0 0 0 0; twice 0; flow after ms 11215 11400 11511 11591 11705; logins 1 1 1 1 1; types not again 0, not seen 0, lost once steady 0
