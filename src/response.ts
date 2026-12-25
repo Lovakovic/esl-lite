@@ -124,14 +124,17 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    * client.logs.on('log', (data) => { … })
    * ```
    *
+   * The level is set again upon reconnection.
+   *
    * This method is not expected to throw / return a rejected Promise.
    */
   async log(level: number, timeout: number): SendResult {
-    if (level != null) {
-      return await this.send(`log ${level}`, {}, undefined, timeout)
-    } else {
-      return await this.send('log', {}, undefined, timeout)
+    const command = level != null ? `log ${level}` : 'log'
+    const res = await this.send(command, {}, undefined, timeout)
+    if (!(res instanceof Error)) {
+      this.logCommand = command
     }
+    return res
   }
 
   /**
@@ -140,7 +143,11 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    * This method is not expected to throw / return a rejected Promise.
    */
   async nolog(timeout: number): SendResult {
-    return await this.send('nolog', {}, undefined, timeout)
+    const res = await this.send('nolog', {}, undefined, timeout)
+    if (!(res instanceof Error)) {
+      this.logCommand = undefined
+    }
+    return res
   }
 
   /**
@@ -427,6 +434,11 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
    * This is used to re-send `event_json_custom` when reconnecting.
    */
   private readonly registeredCustomSubsclasses = new Set<string>()
+  /**
+   * Latest `log` command which succeeded, unless `nolog` followed.
+   * This is used to re-send it when reconnecting.
+   */
+  private logCommand: string | undefined
 
   private sendNextCommand: () => void = () => {
     this.logger.info({}, 'this.sendNextCommand called before connect()')
@@ -625,6 +637,15 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
             this.registeredCustomSubsclasses.forEach((subclass) => {
               this.event_json_custom(subclass)
             })
+            if (this.logCommand != null) {
+              this.loginQueue.enqueue({
+                login: true,
+                queued: performance.now(),
+                buf: Buffer.from(`${this.logCommand}\n\n`),
+                resolve: () => true,
+              })
+              sendNextCommand()
+            }
 
             /* The pending commands follow. */
             break
@@ -753,7 +774,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
   }
 
   /**
-   * `auth` and `event json` commands waiting to be sent to FreeSwitch, ahead
+   * `auth`, `event json`, and `log` commands waiting to be sent to FreeSwitch, ahead
    * of any other command.
    * They only make sense for the current connection, and are never re-queued:
    * the next connection starts with its own.
