@@ -144,7 +144,7 @@ What you might have to change:
 
 Connections:
 
-- If FreeSwitch closes the connection within a second (wrong password, ACL), and does so several times in a row, the client waits before it tries again: 100 ms, then longer each time, up to 1 second. It used to try again at once, hundreds of times per second.
+- If FreeSwitch closes the connection within a second, and does so several times in a row, the client waits longer each time before it tries again, up to 1 second. With a wrong password the first new attempt still follows at once, and the next pause is 100 ms; the client used to try again at once every time, hundreds of times per second. With a refused connection (ACL) the first pause is 200 ms; it used to be 200 ms every time.
 - After an error other than `ECONNREFUSED` the pause also grows, up to 1 second; it used to remain the same. After a connection which lasted for a second or more, it starts over from the shortest one.
 - An attempt to connect ends after 10 seconds, and the next one follows.
 - A connection is dropped if nothing comes from FreeSwitch for 5 minutes while the client waits for the password request, for the reply to the password, or for the end of the connection after a disconnect notice (there, `replyTimeout` applies if it is shorter).
