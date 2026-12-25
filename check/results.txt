@@ -543,3 +543,58 @@ options.mjs
   probes of the system, 7200 s; nothing is logged.
 alive.mjs: given up 10 s after the first probe: 1000 -> 11 s, 5000 -> 15 s,
   20000 -> 30 s (5/5).
+
+
+==== ee3e1e3 against c3fd300 ====
+
+Commands "never carried out" after a long stop: the first versions of
+outage.mjs counted right after the last answer. It now goes by the log of
+FreeSwitch itself, one line for each command (COMMANDS=<file>).
+
+  stop1260 busy, not throttled   ee3e1e3 10 runs, 12995 commands | c3fd300 5 runs, 6498
+  stop1260 busy, throttled       4 runs, 5206 | 2 runs, 2603
+  stop600 busy, throttled        2 runs, 1286 | 2 runs, 1286
+  shorter stops, some throttled  23 runs, 4973 | 11 runs, 1673
+  Each of the 36520 commands was written once and carried out once. No event
+  lost, none twice.
+  The first version of the script, not throttled, 10 runs on ee3e1e3: none missing.
+  Counted the old way, the ten throttled runs with a stop of 10 or 21 minutes
+  would have missed 592 to 1294 commands, on both builds: always the last ones
+  of the queue. The observer was 24 to 76 seconds behind. (check/throttle.mjs)
+  The last 11 of one of them: 5 "ok", 6 "Timeout", all carried out, none
+  counted. Seconds since the outage began:
+
+  8602 stop1260 mark-1291 bgapi timeout 5 given 1250.2 told Timeout 1255.2 written 1337.4 ran 1x 1337.4 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1292 bgapi timeout 200 given 1251.2 told ok 1337.6 written 1337.4 ran 1x 1337.4 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1293 bgapi timeout 5 given 1252.2 told Timeout 1257.2 written 1337.6 ran 1x 1337.6 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1294 bgapi timeout 200 given 1253.2 told ok 1337.6 written 1337.6 ran 1x 1337.6 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1295 bgapi timeout 5 given 1254.2 told Timeout 1259.2 written 1337.6 ran 1x 1337.6 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1296 bgapi timeout 200 given 1255.2 told ok 1337.6 written 1337.6 ran 1x 1337.6 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1297 bgapi timeout 5 given 1256.2 told Timeout 1264.0 written 1337.6 ran 1x 1337.6 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1298 bgapi timeout 200 given 1257.2 told ok 1337.6 written 1337.6 ran 1x 1337.6 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1299 bgapi timeout 5 given 1258.2 told Timeout 1264.0 written 1337.6 ran 1x 1337.6 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1300 bgapi timeout 200 given 1259.2 told ok 1337.8 written 1337.6 ran 1x 1337.8 seen 1x NOT-COUNTED-AT 1337.9
+  8602 stop1260 mark-1301 bgapi timeout 20 given 1272.7 told Timeout 1292.7 written 1337.8 ran 1x 1337.8 seen 1x NOT-COUNTED-AT 1337.9
+
+matrix.mjs, 1 pass, 464 runs: 0 of 232 cells differ. The three cells
+  disconnected refused0 2s: ok 15/15 | 15/15.
+DROP=1, 1 pass: late are only the ones already on their way (21).
+outages.mjs, 3 runs each, 144 runs, events lost, before | after
+  stop15 stop40 stop90 cut15 cut40 cut90 cut330: 0 | 0
+  kill 0-9 | 0, restart 4-13 | 0-13, dark40 1917-2071 | 1113-1237,
+  dark90 3945-4072 | 2597-2762, vanish40 1584-1614 | 1580-1629
+once.mjs: the same on both, exit code 0 in all 21 cases.
+notice.mjs after, before, answered: the same on both.
+slow-login.mjs 45: ok 3/3 | 3/3
+log-late.mjs: ee3e1e3 has the level which FreeSwitch had, 3/3 for each.
+log-again.mjs: 39 cases; the level after a reconnection is the last one which
+  was accepted, or the last one sent if there was no reply.
+reject.mjs: 27 cases, as documented; "end, no catch" ends the process.
+pauses.mjs, ms from one attempt to the next, before | after
+  wrong password        1-5 | 13,104,202,401,802,1001
+  refused by the ACL    200 each | 214,243,291,350,419,499,597,716,863
+  port closed           240,289,344 up to 1000 | the same
+  after one which lasts 1.5 s: at once | at once
+reload.mjs, 80 reloads each, the event socket taken down with its notice:
+  20 commands always waiting: twice 41 of 18155 | 35 of 19496, never 0 | 0
+  one at a time:              twice 1 of 1585 | 2 of 1178, never 0 | 0
