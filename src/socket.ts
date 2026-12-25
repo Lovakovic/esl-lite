@@ -18,18 +18,6 @@ import { ulid } from 'ulidx'
 const END_FORCE_CLOSE_MS = 2_000
 
 /**
- * How long a connection might be idle before we check that the remote end is
- * still there. The default is two hours on most systems. Node.js then sends
- * ten probes, one per second, before it gives up.
- *
- * Do not make this too short. If the network fails for a while the events are
- * only late, since the remote end keeps trying to send them; but they are lost
- * if we give up in the meantime, which is what happens if the ten probes fall
- * into that period.
- */
-const KEEPALIVE_DELAY_MS = 300_000
-
-/**
  * How long an attempt to connect might take. The system would try for about two
  * minutes, but waits longer and longer in between: we would notice too late
  * that the remote end is back.
@@ -45,6 +33,7 @@ export class FreeSwitchSocket {
     port: number
     maxRetryTimeout: number
   }
+  private readonly keepAliveDelay: number | undefined
 
   private running = true
   private readonly logger: Logger
@@ -54,12 +43,14 @@ export class FreeSwitchSocket {
    * Create a new client that will attempt to connect to a FreeSWITCH Event Socket.
    * @param options.host default: `127.0.0.1`
    * @param options.port default: 8021
+   * @param options.keepAliveDelay default: the system's
    * @param options.logger default: `console` Object
    */
   constructor(options: {
     host: string
     port: number
     maxRetryTimeout?: number
+    keepAliveDelay?: number | undefined
     logger: Logger
   }) {
     this.logger = options.logger.child({
@@ -71,6 +62,7 @@ export class FreeSwitchSocket {
       port: options.port,
       maxRetryTimeout: options.maxRetryTimeout ?? 1_000,
     }
+    this.keepAliveDelay = options.keepAliveDelay
   }
 
   private readonly ee = new FreeSwitchEventEmitter<'end', { end: () => void }>()
@@ -139,7 +131,7 @@ export class FreeSwitchSocket {
           })
           if (success) {
             this.logger.info({ attempt, retry }, 'Connected')
-            socket.setKeepAlive(true, KEEPALIVE_DELAY_MS)
+            socket.setKeepAlive(true, this.keepAliveDelay)
             socket.setNoDelay(true)
             connectedAt = performance.now()
             yield socket

@@ -35,6 +35,7 @@ export class EslLite {
     port: number
     logger: Logger
     replyTimeout?: number
+    keepAliveDelay?: number | undefined
   }) {
     this.sockets = new FreeSwitchSocket(options)
     this.logger = options.logger.child({ module: 'EslLite', ref: this.ref })

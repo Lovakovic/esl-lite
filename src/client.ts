@@ -46,13 +46,35 @@ export class FreeSwitchClient extends FreeSwitchResponse {
      * The default is 20 minutes. Use 0 or `Infinity` to wait forever.
      */
     replyTimeout?: number
+    /**
+     * How long the connection might be idle, in milliseconds, before we check
+     * that FreeSwitch is still there.
+     *
+     * If FreeSwitch vanishes without closing the connection (power loss, a
+     * firewall which forgot about the connection), and no command is sent, this
+     * is how we notice. Ten probes are sent, one per second; without any answer
+     * the client reconnects.
+     *
+     * The other side of it: if the network fails for ten seconds just then, the
+     * connection is dropped, and the events which were on their way are lost.
+     * Without this option they would only be late.
+     *
+     * The default is the system's: on Linux, the first probe is sent after two
+     * hours, and the last one eleven minutes later.
+     */
+    keepAliveDelay?: number
   }) {
     const host = options?.host ?? defaults.host
     const port = options?.port ?? defaults.port
     const password = options?.password ?? defaults.password
     const replyTimeout = options?.replyTimeout ?? defaults.replyTimeout
     const logger = options.logger
-    super(new EslLite({ host, port, logger, replyTimeout }), password, logger)
+    const { keepAliveDelay } = options
+    super(
+      new EslLite({ host, port, logger, replyTimeout, keepAliveDelay }),
+      password,
+      logger
+    )
     process.nextTick(() => {
       super.connect().catch((err: unknown) => {
         logger.error({ err }, 'connect failed')

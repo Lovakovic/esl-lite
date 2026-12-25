@@ -1,39 +1,67 @@
 /**
- * Regression test: the client must notice when its connection is dead.
+ * How a connection on which nothing happens is checked.
  *
- * Root cause (socket.ts): `setKeepAlive(true)` enables the TCP keepalive, but
- * with the system's delay, which is two hours by default. If FreeSwitch goes
- * away without closing the connection (power loss, network failure, firewall
- * or NAT which forgot about an idle connection), a client which only listens
- * for events hears nothing for more than two hours before it reconnects.
+ * TCP keepalive is how the client notices that FreeSwitch went away without
+ * closing the connection (power loss, firewall or NAT which forgot about an
+ * idle connection), if it only listens for events.
  *
- * Fix: send the first probe after five minutes without traffic.
+ * By default the system decides when: after two hours, on Linux. The client
+ * might notice much sooner with `keepAliveDelay`. This is not the default,
+ * since it also drops an idle connection if the network fails for a few seconds
+ * while the probes are sent, or for longer than that delay; the events are then
+ * lost, while they would have been late otherwise.
  */
-import { it } from 'node:test'
+import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-import { startBoth } from './fake-freeswitch.js'
+import { type FakeFreeSwitch, startBoth } from './fake-freeswitch.js'
 
-void it(
-  '67-keepalive: should probe an idle connection every five minutes',
+/** Seconds until the first probe is sent by the client */
+const firstProbe = async (fake: FakeFreeSwitch): Promise<number> => {
+  /* Columns are: sl, local, remote, st, queues, `timer:when` in 1/100 s */
+  const port = (fake.latest?.socket.remotePort ?? 0)
+    .toString(16)
+    .toUpperCase()
+    .padStart(4, '0')
+  const connections = (await readFile('/proc/net/tcp', 'utf8'))
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+  const own = connections.find(([, local]) => local === `0100007F:${port}`)
+  const [timer, when] = own?.[5]?.split(':') ?? []
+  assert.strictEqual(timer, '02', 'Expected the keepalive timer')
+  return parseInt(when ?? '', 16) / 100
+}
+
+void describe(
+  '67-keepalive.spec',
   { skip: process.platform !== 'linux' },
-  async (t) => {
-    const { fake, client } = await startBoth(t)
-    assert(!((await client.bgapi('status', 1_000)) instanceof Error))
+  () => {
+    void it('should leave it to the system by default', async (t) => {
+      const { fake, client } = await startBoth(t)
+      assert(!((await client.bgapi('status', 1_000)) instanceof Error))
+      const expected = Number(
+        await readFile('/proc/sys/net/ipv4/tcp_keepalive_time', 'utf8')
+      )
+      const seconds = await firstProbe(fake)
+      assert(
+        seconds <= expected && seconds > expected - 10,
+        `First probe in ${seconds} s instead of ${expected} s`
+      )
+    })
 
-    /* Columns are: sl, local, remote, st, queues, `timer:when` in 1/100 s */
-    const port = (fake.latest?.socket.remotePort ?? 0)
-      .toString(16)
-      .toUpperCase()
-      .padStart(4, '0')
-    const connections = (await readFile('/proc/net/tcp', 'utf8'))
-      .split('\n')
-      .map((line) => line.trim().split(/\s+/))
-    const own = connections.find(([, local]) => local === `0100007F:${port}`)
-    const [timer, when] = own?.[5]?.split(':') ?? []
-    assert.strictEqual(timer, '02', 'Expected the keepalive timer')
-    const seconds = parseInt(when ?? '', 16) / 100
-    assert(seconds <= 300, `First probe in ${seconds} s`)
+    void it('should use `keepAliveDelay`', async (t) => {
+      const { fake, client } = await startBoth(
+        t,
+        {},
+        { keepAliveDelay: 300_000 }
+      )
+      assert(!((await client.bgapi('status', 1_000)) instanceof Error))
+      const seconds = await firstProbe(fake)
+      assert(
+        seconds <= 300 && seconds > 290,
+        `First probe in ${seconds} s instead of 300 s`
+      )
+    })
   }
 )
