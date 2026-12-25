@@ -53,7 +53,13 @@ await seen((m) => m.ready)
 server.send({ listen: true })
 await seen((m) => m.listening)
 
-const client = new FreeSwitchClient({ port, logger })
+/* DROP=1: every command with `dropOnTimeout`; CLIENT: more options, as JSON */
+const drop = process.env.DROP ? [{ dropOnTimeout: true }] : []
+const client = new FreeSwitchClient({
+  port,
+  logger,
+  ...JSON.parse(process.env.CLIENT ?? '{}'),
+})
 let events = 0
 client.on('CHANNEL_CREATE', () => events++)
 const told = {}
@@ -62,10 +68,10 @@ const issue = (name, big = false) => {
   const arg = big ? `${name} ${'x'.repeat(12_000_000)}` : name
   const p =
     kind === 'hangup'
-      ? client.hangup_uuid(name, 'NORMAL_CLEARING', timeout)
+      ? client.hangup_uuid(name, 'NORMAL_CLEARING', timeout, ...drop)
       : kind === 'bgapi'
-        ? client.bgapi(arg, timeout)
-        : client.command_uuid(name, 'playback', big ? arg : 'x', timeout)
+        ? client.bgapi(arg, timeout, ...drop)
+        : client.command_uuid(name, 'playback', big ? arg : 'x', timeout, ...drop)
   told[name] = null
   void p.then((r) => {
     let ok = r instanceof Error ? r.name.replace(/FreeSwitch|Error/g, '') : 'ok'
