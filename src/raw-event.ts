@@ -1,5 +1,5 @@
 import { Body } from './body.js'
-import { Headers } from './headers.js'
+import { Headers, splitHeader } from './headers.js'
 import { EventName, isEventName } from './event-names.js'
 import { jsonParseBuffer, JSONValue } from './json-value.js'
 import { ProcessorInput } from './parser.js'
@@ -168,9 +168,9 @@ const parseBody = function (bodyBuffer: Buffer): Body {
   const bodyLines = bodyBuffer.toString('utf8').split('\n')
   const body = new Body({})
   for (const line of bodyLines) {
-    const [name, value] = line.split(/: /, 2)
-    if (name != null && value != null) {
-      body.set(name, value)
+    const header = splitHeader(line)
+    if (header != null) {
+      body.set(...header)
     }
   }
   return body

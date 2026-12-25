@@ -1,7 +1,7 @@
 // Event Socket stream parser
 // ==========================
 import { Logger } from 'pino'
-import { Headers } from './headers.js'
+import { Headers, splitHeader } from './headers.js'
 
 /**
  * Error indicates that the buffer was not empty when the connection was closed.
@@ -151,9 +151,9 @@ export const parseHeaders = function (headerBuffer: Buffer): Headers {
   const headerLine = headerBuffer.toString('utf8').split('\n')
   const headers = new Headers()
   for (const line of headerLine) {
-    const [name, value] = line.split(/: /, 2)
-    if (name != null && value != null) {
-      headers.set(name, value)
+    const header = splitHeader(line)
+    if (header != null) {
+      headers.set(...header)
     }
   }
   return headers

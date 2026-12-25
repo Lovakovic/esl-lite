@@ -77,3 +77,14 @@ export class Headers {
     }
   }
 }
+
+/**
+ * Split a line into the name and the value of a header.
+ * The value might itself contain the separator.
+ */
+export const splitHeader = (line: string): [string, string] | undefined => {
+  const separator = line.indexOf(': ')
+  return separator < 0
+    ? undefined
+    : [line.slice(0, separator), line.slice(separator + 2)]
+}
