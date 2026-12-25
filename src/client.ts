@@ -6,10 +6,8 @@ export const defaults = {
   host: '127.0.0.1',
   port: 8021,
   password: 'ClueCon',
-  /* 20 minutes. If the network fails while a command waits for its reply, the
-   * system gives up on the connection after about 16 minutes (Linux). This is
-   * longer, so that we never give up on a connection which might recover. */
-  replyTimeout: 1_200_000,
+  /* Wait for as long as the connection lives */
+  replyTimeout: 0,
 }
 
 /**
@@ -33,17 +31,19 @@ export class FreeSwitchClient extends FreeSwitchResponse {
      * before the connection is replaced with a new one. The command then ends
      * with a `FreeSwitchTimeoutError`, and is not sent again.
      *
-     * Commands are sent one at a time: if a reply gets lost, all the others
-     * have to wait until then, or until the connection ends.
-     *
-     * But the reply might only be late: FreeSwitch is stalled, the network is
-     * down, or your application did not process yet all the events which came
-     * before it. In that case the events which are on their way are lost. Only
-     * use a shorter time if you would rather lose events than wait.
-     *
      * This is not the `timeout` of a command, which only applies to its caller.
      *
-     * The default is 20 minutes. Use 0 or `Infinity` to wait forever.
+     * By default (0) there is no limit: we wait for as long as the connection
+     * lives, and nothing is lost if FreeSwitch only needs time.
+     *
+     * This is good for a reply which got lost while the connection still works.
+     * Commands are sent one at a time: without a limit all the others would
+     * wait, and time out, until the connection ends for another reason.
+     *
+     * But the reply might only be late: FreeSwitch is stopped or stalled, the
+     * network is down, or your application did not process yet all the events
+     * which came before it. The events which are on their way are then lost. Use
+     * more than the longest interruption after which you still want them.
      */
     replyTimeout?: number
     /**

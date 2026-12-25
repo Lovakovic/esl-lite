@@ -14,9 +14,9 @@
  * since it might have been executed.
  *
  * This loses the events which were on their way, though, if the reply was only
- * late: FreeSwitch is stalled, or the network is down. By default the limit is
- * longer than what the system itself allows for a network failure, so that we
- * never give up on a connection which might recover.
+ * late: FreeSwitch is stopped for a while, or the network is down. By default
+ * there is no limit, so that we never give up on a connection which might
+ * recover.
  *
  * These tests use mocked timers: 10 minutes last less than a second.
  */
@@ -75,7 +75,7 @@ const recover = async (
   )
 }
 
-/** By default: a command whose reply is held back, on a sound connection */
+/** A command whose reply is held back, on a sound connection */
 const holdReply = async (t: TestContext, options = {}) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { fake, client } = await startBoth(
@@ -95,39 +95,38 @@ const holdReply = async (t: TestContext, options = {}) => {
 }
 
 void describe('79-no-reply.spec', { timeout: 30_000 }, () => {
-  void it('should not lose anything if FreeSwitch is away for 19 minutes', async (t) => {
-    const { fake, seen, first, second } = await holdReply(t)
-    await advance(t, 19 * 60)
-    assert.strictEqual(fake.accepted, 1)
-    /* What was held back comes at once: first the events, then the reply */
-    for (const uuid of ['a', 'b', 'c']) {
-      fake.latest?.event('CHANNEL_CREATE', { 'Unique-ID': uuid })
-    }
-    fake.latest?.reply('+OK first')
-    const res = await first
-    assert(!(res instanceof Error), 'Command should succeed')
-    assert.strictEqual(res.headers.replyText, '+OK first')
-    assert(!((await second) instanceof Error), 'Command should succeed')
-    assert.deepEqual(seen, ['a', 'b', 'c'])
-    assert.strictEqual(fake.accepted, 1)
-  })
-
-  void it('should give up on a reply after 20 minutes', async (t) => {
-    const { fake, first, second } = await holdReply(t)
-    assert(await advance(t, 21 * 60, () => fake.accepted === 2))
-    assert((await first) instanceof FreeSwitchTimeoutError)
-    assert(!((await second) instanceof Error), 'Command should succeed')
-  })
-
-  for (const replyTimeout of [0, Infinity]) {
-    void it(`should wait forever with replyTimeout: ${replyTimeout}`, async (t) => {
-      const { fake, first } = await holdReply(t, { replyTimeout })
+  for (const replyTimeout of [undefined, 0, Infinity]) {
+    void it(`should not lose anything if FreeSwitch is away for 3 hours, replyTimeout: ${replyTimeout}`, async (t) => {
+      const { fake, seen, first, second } = await holdReply(
+        t,
+        replyTimeout == null ? {} : { replyTimeout }
+      )
       await advance(t, 180 * 60)
+      assert.strictEqual(fake.accepted, 1)
+      /* What was held back comes at once: first the events, then the reply */
+      for (const uuid of ['a', 'b', 'c']) {
+        fake.latest?.event('CHANNEL_CREATE', { 'Unique-ID': uuid })
+      }
       fake.latest?.reply('+OK first')
-      assert(!((await first) instanceof Error), 'Command should succeed')
+      const res = await first
+      assert(!(res instanceof Error), 'Command should succeed')
+      assert.strictEqual(res.headers.replyText, '+OK first')
+      assert(!((await second) instanceof Error), 'Command should succeed')
+      assert.deepEqual(seen, ['a', 'b', 'c'])
       assert.strictEqual(fake.accepted, 1)
     })
   }
+
+  void it('should give up on a reply after `replyTimeout`', async (t) => {
+    const { fake, first, second } = await holdReply(t, {
+      replyTimeout: 20 * MINUTE,
+    })
+    await advance(t, 19 * 60)
+    assert.strictEqual(fake.accepted, 1)
+    assert(await advance(t, 2 * 60, () => fake.accepted === 2))
+    assert((await first) instanceof FreeSwitchTimeoutError)
+    assert(!((await second) instanceof Error), 'Command should succeed')
+  })
 
   void it('should recover when a command gets no reply', async (t) => {
     await recover(t, ({ line }) => line === 'bgapi lost')
