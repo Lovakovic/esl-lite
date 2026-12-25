@@ -1,3 +1,15 @@
+/** Options of `onceAsync` */
+export type OnceAsyncOptions = {
+  /**
+   * Reject the Promise if the emitter ends before the event comes, or did so
+   * already. For the emitters of a `FreeSwitchClient` this happens with `end()`,
+   * and the reason is a `FreeSwitchApplicationEndedError`.
+   *
+   * Without this option the Promise is never settled once the client has ended.
+   */
+  rejectOnEnd?: boolean
+}
+
 /**
  * Inspired by https://danilafe.com/blog/typescript_typesafe_events/
  * but using Map, Set, adding `once` and an async version.
@@ -10,7 +22,7 @@ export class FreeSwitchEventEmitter<
   private __on: { [eventName in keyof T]?: Set<T[eventName]> }
   private __once: { [eventName in keyof T]?: Set<T[eventName]> }
 
-  /** What to do with each pending `onceAsync` if its event will never come */
+  /** How to end each `onceAsync` with `rejectOnEnd` if its event will never come */
   private readonly __pending = new Set<(reason: Error) => void>()
   /** Why there will be no more events */
   private __ended: Error | undefined
@@ -93,16 +105,21 @@ export class FreeSwitchEventEmitter<
   /**
    * Returns a Promise that is resolved the next time the named event is emitted.
    *
-   * The Promise is rejected if the emitter ends before that. For the emitters of
-   * a `FreeSwitchClient` this happens with `end()`, and the reason is a
-   * `FreeSwitchApplicationEndedError`.
+   * If the emitter ends before that (`client.end()`) the Promise stays pending
+   * forever, unless `rejectOnEnd` is used.
    */
-  onceAsync<K extends keyof T>(event: K): Promise<Parameters<T[K]>> {
+  onceAsync<K extends keyof T>(
+    event: K,
+    options?: OnceAsyncOptions
+  ): Promise<Parameters<T[K]>> {
     // FIXME `as T[K]` might not be needed but I do not know how to address the problem it works around.
     const resolver = (resolve: (_: Parameters<T[K]>) => void): T[K] =>
       ((...args: Parameters<T[K]>): void => {
         resolve(args)
       }) as T[K]
+    if (options?.rejectOnEnd !== true) {
+      return new Promise((resolve) => this.once(event, resolver(resolve)))
+    }
     const promise = new Promise<Parameters<T[K]>>((resolve, reject) => {
       if (this.__ended != null) {
         reject(this.__ended)
@@ -124,7 +141,7 @@ export class FreeSwitchEventEmitter<
   }
 
   /**
-   * (internal) There will be no more events: do not let anybody wait for one.
+   * (internal) There will be no more events: tell those who asked for it.
    */
   __endPending(reason: Error): void {
     this.__ended = reason
@@ -179,8 +196,9 @@ export const once = <
   K extends keyof T,
 >(
   emitter: FreeSwitchEventEmitter<E, T>,
-  event: K
-): Promise<Parameters<T[K]>> => emitter.onceAsync(event)
+  event: K,
+  options?: OnceAsyncOptions
+): Promise<Parameters<T[K]>> => emitter.onceAsync(event, options)
 
 /**
  * Type for event handlers for AbortSignalEventEmitter
