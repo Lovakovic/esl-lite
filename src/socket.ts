@@ -17,6 +17,9 @@ import { ulid } from 'ulidx'
  */
 const END_FORCE_CLOSE_MS = 2_000
 
+/** How long to wait (at first) before connecting again */
+const MIN_RETRY_TIMEOUT = 200
+
 export class FreeSwitchSocket {
   private readonly options: {
     host: string
@@ -58,12 +61,21 @@ export class FreeSwitchSocket {
    */
   connect(): AsyncIterable<Socket> {
     return async function* (this: FreeSwitchSocket) {
-      let retry = 200
+      const { maxRetryTimeout } = this.options
+      /* Wait a little longer each time */
+      const next = (retry: number) =>
+        Math.min(Math.floor((retry * 1200) / 1000), maxRetryTimeout)
+      let retry = MIN_RETRY_TIMEOUT
       let attempt = 0n
       while (this.running) {
         attempt++
         // Create a new socket connection
         const socket = new Socket()
+        let connectedAt: number | undefined
+        /* Did we stay connected for a while, or was it a failed attempt? */
+        const lasted = () =>
+          connectedAt != null &&
+          performance.now() - connectedAt >= maxRetryTimeout
 
         const endHandler = (): void => {
           socket.end()
@@ -105,6 +117,7 @@ export class FreeSwitchSocket {
             this.logger.info({ attempt, retry }, 'Connected')
             socket.setKeepAlive(true)
             socket.setNoDelay(true)
+            connectedAt = performance.now()
             yield socket
           }
 
@@ -114,18 +127,20 @@ export class FreeSwitchSocket {
             'Socket completed (remote end sent a FIN packet)'
           )
           socket.removeAllListeners()
+          if (lasted()) {
+            /* Reconnect right away */
+            retry = MIN_RETRY_TIMEOUT
+          } else if (this.running) {
+            /* Closed as soon as opened: do not insist */
+            retry = next(retry)
+            await sleep(retry)
+          }
         } catch (error: unknown) {
           const code =
             typeof error === 'object' && error != null && 'code' in error
               ? error.code
               : undefined
-          if (retry < this.options.maxRetryTimeout) {
-            if (code === 'ECONNREFUSED') {
-              retry = Math.floor((retry * 1200) / 1000)
-            }
-          } else {
-            retry = this.options.maxRetryTimeout
-          }
+          retry = lasted() ? MIN_RETRY_TIMEOUT : next(retry)
           this.logger.error(
             {
               attempt,
