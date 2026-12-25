@@ -6,6 +6,7 @@ import { FreeSwitchSocket } from './socket.js'
 import { FreeSwitchEventEmitter } from './event-emitter.js'
 import {
   FreeSwitchDisconnectNotice,
+  FreeSwitchUnexpectedApiResponse,
   ProcessedEvents,
   processRawEvent,
 } from './raw-event.js'
@@ -135,8 +136,9 @@ export class EslLite {
                 this.ee.on('write', writer)
               }
               if (
-                !(ev instanceof Error) &&
-                ev.event === 'freeswitch_command_reply'
+                ev instanceof FreeSwitchUnexpectedApiResponse ||
+                (!(ev instanceof Error) &&
+                  ev.event === 'freeswitch_command_reply')
               ) {
                 clearTimeout(overdue)
               }
@@ -147,10 +149,13 @@ export class EslLite {
               }
               yield ev
               /* Disconnect notice is a graceful close — let the socket drain naturally
-               * so the parser can emit NonEmptyBufferAtEnd if junk data follows. */
+               * so the parser can emit NonEmptyBufferAtEnd if junk data follows.
+               * An API response is the reply to a command, albeit one that we do
+               * not know about. */
               if (
                 ev instanceof Error &&
-                !(ev instanceof FreeSwitchDisconnectNotice)
+                !(ev instanceof FreeSwitchDisconnectNotice) &&
+                !(ev instanceof FreeSwitchUnexpectedApiResponse)
               ) {
                 break
               }

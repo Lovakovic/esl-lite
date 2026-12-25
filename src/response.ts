@@ -482,6 +482,21 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
 
     this.sendNextCommand = sendNextCommand
 
+    const processReply = (reply: FreeSwitchParserData): void => {
+      if (currentCommand != null) {
+        const delay = performance.now() - currentCommand.queued
+        this.logger.debug({ delay }, 'Command round-trip time')
+        currentCommand.resolve(reply)
+        currentCommand = undefined
+      } else {
+        this.logger.warn(
+          { ev: reply },
+          'Received command-reply while no command was pending'
+        )
+      }
+      sendNextCommand()
+    }
+
     for await (const ev of this.lite.connect()) {
       try {
         this.logger.trace({ ev }, 'event')
@@ -534,6 +549,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
           }
           if (ev instanceof FreeSwitchUnexpectedApiResponse) {
             this.stats.apiResponses++
+            processReply({ headers: ev.headers, body: ev.body })
             continue
           }
           continue
@@ -602,18 +618,7 @@ export class FreeSwitchResponse extends FreeSwitchEventEmitter<
 
           case 'freeswitch_command_reply': {
             this.stats.commandReply++
-            if (currentCommand != null) {
-              const delay = performance.now() - currentCommand.queued
-              this.logger.debug({ delay }, 'Command round-trip time')
-              currentCommand.resolve({ headers: ev.headers, body: ev.body })
-              currentCommand = undefined
-            } else {
-              this.logger.warn(
-                { ev },
-                'Received command-reply while no command was pending'
-              )
-            }
-            sendNextCommand()
+            processReply({ headers: ev.headers, body: ev.body })
             break
           }
 

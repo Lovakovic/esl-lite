@@ -142,9 +142,9 @@ export const processRawEvent = ({
 
     // Triggered when an `api` message returns.
     // We never send `api` messages, therefor we do not expect those to come back.
+    // They might still be sent by a subclass, though.
     case 'api/response': {
-      /* We never send those */
-      return new FreeSwitchUnexpectedApiResponse()
+      return new FreeSwitchUnexpectedApiResponse(headers, body)
     }
 
     // Received rude rejection, most probably due to ACL
@@ -238,6 +238,12 @@ export class FreeSwitchDisconnectNotice extends Error {
  */
 export class FreeSwitchUnexpectedApiResponse extends Error {
   override name = 'FreeSwitchUnexpectedApiResponse' as const
+  constructor(
+    public readonly headers: Headers,
+    public readonly body: Buffer
+  ) {
+    super('Unexpected api/response')
+  }
 }
 
 /**
