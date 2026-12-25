@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<document type="freeswitch/xml">
+  <section name="configuration">
+    <configuration name="switch.conf">
+      <settings>
+        <param name="switchname" value="check-@PORT@" />
+        <param name="core-db-name" value="@DIR@/core.db" />
+        <param name="max-sessions" value="5000" />
+        <param name="sessions-per-second" value="1000" />
+        <param name="min-idle-cpu" value="0" />
+        <param name="event-heartbeat-interval" value="5" />
+        <param name="loglevel" value="err" />
+      </settings>
+    </configuration>
+    <configuration name="modules.conf">
+      <modules>
+        <load module="mod_console"/>
+        <load module="mod_event_socket"/>
+        <load module="mod_commands"/>
+        <load module="mod_dptools"/>
+        <load module="mod_loopback"/>
+        <load module="mod_tone_stream"/>
+      </modules>
+    </configuration>
+    <configuration name="console.conf">
+      <mappings><map name="all" value="err,crit,alert"/></mappings>
+      <settings><param name="loglevel" value="err" /></settings>
+    </configuration>
+    <configuration name="event_socket.conf">
+      <settings>
+        <param name="nat-map" value="false"/>
+        <param name="listen-ip" value="0.0.0.0"/>
+        <param name="listen-port" value="@PORT@"/>
+        <param name="password" value="ClueCon"/>
+        <param name="apply-inbound-acl" value="any"/>
+      </settings>
+    </configuration>
+    <configuration name="acl.conf">
+      <network-lists><list name="any" default="allow"></list></network-lists>
+    </configuration>
+  </section>
+</document>
